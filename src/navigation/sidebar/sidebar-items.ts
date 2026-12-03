@@ -1,4 +1,4 @@
-import { ClipboardList, Gauge, LayoutDashboard, type LucideIcon, MapPin, Truck, Users, Wrench } from "lucide-react";
+import { LayoutDashboard, type LucideIcon, MapPin, Truck, Users, Wrench } from "lucide-react";
 
 export type NavBadge = "new" | "updated" | "soon";
 
@@ -46,14 +46,8 @@ export const sidebarItems: NavGroup[] = [
       {
         id: "default",
         title: "Dashboard",
-        url: "/dashboard/default",
+        url: "/",
         icon: LayoutDashboard,
-      },
-      {
-        id: "analytics",
-        title: "Analytics",
-        url: "/dashboard/analytics",
-        icon: Gauge,
       },
     ],
   },
@@ -64,25 +58,25 @@ export const sidebarItems: NavGroup[] = [
       {
         id: "tools",
         title: "Tools",
-        url: "/dashboard/products",
+        url: "/tools",
         icon: Wrench,
       },
       {
         id: "outstation",
         title: "Outstation Dispatch",
-        url: "/dashboard/outstation",
+        url: "/outstation",
         icon: Truck,
       },
       {
         id: "sites",
         title: "Sites",
-        url: "/dashboard/sites",
+        url: "/sites",
         icon: MapPin,
       },
       {
         id: "users",
         title: "Users",
-        url: "/dashboard/users",
+        url: "/users",
         icon: Users,
       },
     ],

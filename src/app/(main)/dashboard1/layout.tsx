@@ -5,16 +5,16 @@ import { cookies } from "next/headers";
 import { cn } from "cn";
 import type { RowDataPacket } from "mysql2";
 
-import { AppSidebar } from "@/app/(main)/dashboard/_components/sidebar/app-sidebar";
+import { AppSidebar } from "@/app/_components/sidebar/app-sidebar";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { db } from "@/lib/db";
 import { getPreference } from "@/server/server-actions";
 
-import { AccountSwitcher, type LoggedInUser } from "./_components/header/account-switcher";
-import { LayoutControls } from "./_components/header/layout-controls";
-import { type DbSearchEntry, SearchDialog } from "./_components/header/search-dialog";
-import { ThemeSwitcher } from "./_components/header/theme-switcher";
+import { AccountSwitcher, type LoggedInUser } from "../../_components/header/account-switcher";
+import { LayoutControls } from "../../_components/header/layout-controls";
+import { type DbSearchEntry, SearchDialog } from "../../_components/header/search-dialog";
+import { ThemeSwitcher } from "../../_components/header/theme-switcher";
 
 interface DbHeaderUserRow extends RowDataPacket {
   id: number | string;

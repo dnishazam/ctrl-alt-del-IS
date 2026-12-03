@@ -1,13 +1,13 @@
 import { Command } from "lucide-react";
 import type { Metadata } from "next";
 
-import { LoginForm } from "../../_components/login-form";
+import { LoginForm } from "../_components/login-form";
 
 export const metadata: Metadata = {
   title: "Login — Tools & Kits Inventory System",
   description: "Sign in to manage tools, outstation dispatches, sites, and team users.",
   alternates: {
-    canonical: "/auth/v1/login",
+    canonical: "/",
   },
 };
 

@@ -412,7 +412,7 @@ export function Users({
               disabled={assigningTeam}
               onClick={(e) => {
                 e.preventDefault();
-                handleConfirmAssignTeam();
+                void handleConfirmAssignTeam();
               }}
             >
               {assigningTeam ? "Assigning..." : "Save Assignment"}
@@ -443,7 +443,7 @@ export function Users({
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={(e) => {
                 e.preventDefault();
-                handleConfirmDelete();
+                void handleConfirmDelete();
               }}
             >
               {deleting ? "Deleting..." : "Delete"}

@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 
 import { db } from "@/lib/db";
 
-import { AddProductDrawer, type ToolCategoryOption } from "./_components/add-product-drawer";
+import { AddProductDrawer, type ToolCategoryOption } from "./_components/add-tools-drawer";
 import type { Product, ProductStatus } from "./_components/data";
-import { Products } from "./_components/products";
+import { Products } from "./_components/tools";
 
 export const dynamic = "force-dynamic";
 

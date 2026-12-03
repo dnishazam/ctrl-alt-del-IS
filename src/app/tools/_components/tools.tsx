@@ -14,9 +14,9 @@ import { dataTableFeatures } from "@/lib/data-table-features";
 
 import { createToolCategory, updateToolExceptionStatus } from "./actions";
 import { type Product, type ProductStatus, statuses } from "./data";
-import { ProductForm } from "./product-form";
-import { createProductsColumns } from "./products-columns";
-import { ProductsTable } from "./products-table";
+import { createProductsColumns } from "./tools-columns";
+import { ProductForm } from "./tools-form";
+import { ProductsTable } from "./tools-table";
 
 function normalizeStatusLabel(raw: string): string {
   const cleaned = raw.trim().replaceAll("_", " ").toLowerCase();

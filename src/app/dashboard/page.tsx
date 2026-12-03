@@ -2,8 +2,8 @@ import type { RowDataPacket } from "mysql2/promise";
 
 import { db } from "@/lib/db";
 
-import { AnalyticsKpiStrip } from "./_components/analytics-kpi-strip";
-import { AnalyticsToolbar } from "./_components/analytics-toolbar";
+import { AnalyticsKpiStrip } from "./_components/dashboard-kpi-strip";
+import { AnalyticsToolbar } from "./_components/dashboard-toolbar";
 import { RealtimeVisitors } from "./_components/realtime-visitors";
 import { TopPages } from "./_components/top-pages";
 import { TopTrafficSources } from "./_components/top-traffic-sources";

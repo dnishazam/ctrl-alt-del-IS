@@ -1,7 +1,5 @@
 "use client";
 
-import * as React from "react";
-
 import { useRouter } from "next/navigation";
 
 import { LogIn, LogOut, MapPin, Truck, Users, Wrench } from "lucide-react";
@@ -34,7 +32,7 @@ function formatRoleText(role: string): string {
 
 export function AccountSwitcher({
   currentUser,
-  loginUrl = "/auth/v2/login",
+  loginUrl = "/",
 }: {
   readonly currentUser: LoggedInUser | null;
   readonly loginUrl?: string;
@@ -57,6 +55,8 @@ export function AccountSwitcher({
     );
   }
 
+  const avatarSrc = currentUser.avatar ? currentUser.avatar : undefined;
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -66,7 +66,7 @@ export function AccountSwitcher({
           className="focus-visible:ring-ring flex items-center gap-2 rounded-lg outline-none focus-visible:ring-2"
         >
           <Avatar className="size-8 rounded-lg">
-            <AvatarImage src={currentUser.avatar || undefined} alt={currentUser.name} />
+            <AvatarImage src={avatarSrc} alt={currentUser.name} />
             <AvatarFallback>{getInitials(currentUser.name)}</AvatarFallback>
           </Avatar>
         </button>
@@ -75,7 +75,7 @@ export function AccountSwitcher({
         <DropdownMenuLabel className="font-normal">
           <div className="flex items-center gap-2 py-1">
             <Avatar className="size-8 rounded-lg">
-              <AvatarImage src={currentUser.avatar || undefined} alt={currentUser.name} />
+              <AvatarImage src={avatarSrc} alt={currentUser.name} />
               <AvatarFallback>{getInitials(currentUser.name)}</AvatarFallback>
             </Avatar>
             <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
@@ -90,19 +90,19 @@ export function AccountSwitcher({
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => router.push("/dashboard/products")}>
+          <DropdownMenuItem onClick={() => router.push("/tools")}>
             <Wrench className="mr-2 size-4" />
             Tools Inventory
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => router.push("/dashboard/outstation")}>
+          <DropdownMenuItem onClick={() => router.push("/outstation")}>
             <Truck className="mr-2 size-4" />
             Outstation Dispatch
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => router.push("/dashboard/sites")}>
+          <DropdownMenuItem onClick={() => router.push("/sites")}>
             <MapPin className="mr-2 size-4" />
             Sites
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => router.push("/dashboard/users")}>
+          <DropdownMenuItem onClick={() => router.push("/users")}>
             <Users className="mr-2 size-4" />
             Users & Teams
           </DropdownMenuItem>

@@ -62,7 +62,7 @@ export async function loginAction(input: {
       maxAge,
     });
 
-    return { ok: true, redirectTo: "/dashboard/products" };
+    return { ok: true, redirectTo: "/" };
   } catch (err: unknown) {
     console.error("loginAction error:", err);
     return { ok: false, error: "Unable to sign in right now. Please try again." };

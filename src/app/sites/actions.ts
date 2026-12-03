@@ -6,7 +6,7 @@ import type { ResultSetHeader, RowDataPacket } from "mysql2";
 
 import { db } from "@/lib/db";
 
-import type { SiteRecord, SiteStatus } from "././_components/data";
+import type { SiteRecord, SiteStatus } from "./_components/data";
 
 export async function createSiteAction(input: {
   siteName: string;
