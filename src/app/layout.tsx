@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import Script from "next/script";
+
 import type { Metadata } from "next";
 
 import { Toaster } from "@/components/ui/sonner";
@@ -46,18 +48,15 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     >
       <head>
         {/* Google tag (gtag.js) */}
-        <script async src="https://www.googletagmanager.com/gtag/js?id=G-JSJE619NQN" />
-        <script
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: static Google tag initialization supplied by the site owner
-          dangerouslySetInnerHTML={{
-            __html: `
-              window.dataLayer = window.dataLayer || [];
-              function gtag(){dataLayer.push(arguments);}
-              gtag('js', new Date());
-              gtag('config', 'G-JSJE619NQN');
-            `,
-          }}
-        />
+        <Script src="https://www.googletagmanager.com/gtag/js?id=G-JSJE619NQN" strategy="afterInteractive" />
+        <Script id="google-gtag-init" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', 'G-JSJE619NQN');
+          `}
+        </Script>
         {/* Applies theme and layout preferences on load to avoid flicker and unnecessary server rerenders. */}
         <ThemeBootScript />
       </head>

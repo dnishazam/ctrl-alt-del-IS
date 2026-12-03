@@ -3,136 +3,136 @@ import { ArrowDownRight, ArrowUpRight, Ellipsis } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-export function AnalyticsKpiStrip() {
+export interface AnalyticsKpiStripProps {
+  totalTools: number;
+  availableUnits: number;
+  onOutstationUnits: number;
+  activeTrips: number;
+  missingOrDamagedUnits: number;
+  maintenanceUnits: number;
+}
+
+export function AnalyticsKpiStrip({
+  totalTools,
+  availableUnits,
+  onOutstationUnits,
+  activeTrips,
+  missingOrDamagedUnits,
+  maintenanceUnits,
+}: AnalyticsKpiStripProps) {
+  const availRate = totalTools > 0 ? ((availableUnits / totalTools) * 100).toFixed(1) : "0.0";
+
   return (
     <div className="bg-card ring-foreground/10 overflow-hidden rounded-xl shadow-xs ring-1">
       <div className="grid divide-y *:data-[slot=card]:rounded-none *:data-[slot=card]:ring-0 md:grid-cols-2 md:divide-x md:divide-y-0 xl:grid-cols-5">
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-normal">Unique Visitors</CardTitle>
+            <CardTitle className="text-sm font-normal">Total Tools</CardTitle>
             <CardAction>
               <Ellipsis className="size-4" />
             </CardAction>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-4">
-              <div className="text-2xl leading-none tracking-tight">213.1k</div>
+              <div className="text-2xl leading-none tracking-tight tabular-nums">{totalTools}</div>
               <Badge className="bg-green-500/10 text-green-700 dark:bg-green-500/15 dark:text-green-300">
                 <ArrowUpRight />
-                2.8%
+                DB Live
               </Badge>
             </div>
-
             <div className="text-muted-foreground flex items-center gap-2 text-xs">
-              <span>
-                from <span className="text-foreground">207.3k</span>
-              </span>
+              <span>all registered units</span>
               <span>•</span>
-              <span>last 4 weeks</span>
+              <span>tool_audit_db</span>
             </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-normal">Sessions</CardTitle>
+            <CardTitle className="text-sm font-normal">Available in Store</CardTitle>
             <CardAction>
               <Ellipsis className="size-4" />
             </CardAction>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-4">
-              <div className="text-2xl leading-none tracking-tight">248.6k</div>
+              <div className="text-2xl leading-none tracking-tight tabular-nums">{availableUnits}</div>
               <Badge className="bg-green-500/10 text-green-700 dark:bg-green-500/15 dark:text-green-300">
                 <ArrowUpRight />
-                2.1%
+                {availRate}%
               </Badge>
             </div>
-
             <div className="text-muted-foreground flex items-center gap-2 text-xs">
-              <span>
-                from <span className="text-foreground">243.5k</span>
-              </span>
+              <span>ready for dispatch</span>
               <span>•</span>
-              <span>last 4 weeks</span>
+              <span>live stock</span>
             </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-normal">Pageviews</CardTitle>
+            <CardTitle className="text-sm font-normal">On Outstation</CardTitle>
             <CardAction>
               <Ellipsis className="size-4" />
             </CardAction>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-4">
-              <div className="text-2xl leading-none tracking-tight">547.9k</div>
+              <div className="text-2xl leading-none tracking-tight tabular-nums">{onOutstationUnits}</div>
+              <Badge className="bg-green-500/10 text-green-700 dark:bg-green-500/15 dark:text-green-300">
+                <ArrowUpRight />
+                {activeTrips} trips
+              </Badge>
+            </div>
+            <div className="text-muted-foreground flex items-center gap-2 text-xs">
+              <span>checked out to sites</span>
+              <span>•</span>
+              <span>active trips</span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-normal">In Maintenance</CardTitle>
+            <CardAction>
+              <Ellipsis className="size-4" />
+            </CardAction>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="text-2xl leading-none tracking-tight tabular-nums">{maintenanceUnits}</div>
+              <Badge className="bg-green-500/10 text-green-700 dark:bg-green-500/15 dark:text-green-300">Service</Badge>
+            </div>
+            <div className="text-muted-foreground flex items-center gap-2 text-xs">
+              <span>calibration &amp; repair</span>
+              <span>•</span>
+              <span>live status</span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-normal">Missing / Damaged</CardTitle>
+            <CardAction>
+              <Ellipsis className="size-4" />
+            </CardAction>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="text-2xl leading-none tracking-tight tabular-nums">{missingOrDamagedUnits}</div>
               <Badge className="bg-destructive/10 text-destructive">
                 <ArrowDownRight />
-                3.3%
+                Audit
               </Badge>
             </div>
-
             <div className="text-muted-foreground flex items-center gap-2 text-xs">
-              <span>
-                from <span className="text-foreground">566.8k</span>
-              </span>
+              <span>needs follow-up</span>
               <span>•</span>
-              <span>last 4 weeks</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-normal">Engagement Rate</CardTitle>
-            <CardAction>
-              <Ellipsis className="size-4" />
-            </CardAction>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="flex items-center justify-between gap-4">
-              <div className="text-2xl leading-none tracking-tight">61.4%</div>
-              <Badge className="bg-green-500/10 text-green-700 dark:bg-green-500/15 dark:text-green-300">
-                <ArrowUpRight />
-                4.2%
-              </Badge>
-            </div>
-
-            <div className="text-muted-foreground flex items-center gap-2 text-xs">
-              <span>
-                from <span className="text-foreground">58.9%</span>
-              </span>
-              <span>•</span>
-              <span>last 4 weeks</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-normal">Conversion Rate</CardTitle>
-            <CardAction>
-              <Ellipsis className="size-4" />
-            </CardAction>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="flex items-center justify-between gap-4">
-              <div className="text-2xl leading-none tracking-tight">8.4%</div>
-              <Badge className="bg-destructive/10 text-destructive">
-                <ArrowDownRight />
-                5.6%
-              </Badge>
-            </div>
-
-            <div className="text-muted-foreground flex items-center gap-2 text-xs">
-              <span>
-                from <span className="text-foreground">8.9%</span>
-              </span>
-              <span>•</span>
-              <span>last 4 weeks</span>
+              <span>return audit</span>
             </div>
           </CardContent>
         </Card>

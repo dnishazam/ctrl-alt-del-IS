@@ -2,17 +2,7 @@
 
 import type { ReactTable } from "@tanstack/react-table";
 import { cn } from "cn";
-import {
-  Boxes,
-  ChevronLeft,
-  ChevronRight,
-  CircleCheck,
-  DollarSign,
-  Hash,
-  Package,
-  ShoppingBag,
-  Tags,
-} from "lucide-react";
+import { ArrowUpDown, Boxes, ChevronLeft, ChevronRight, CircleCheck, Coins, Hash, Package, Tags } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -28,8 +18,8 @@ const headerIcons: Record<string, typeof Package> = {
   category: Tags,
   status: CircleCheck,
   stock: Boxes,
-  price: DollarSign,
-  sold: ShoppingBag,
+  price: Coins,
+  sold: ArrowUpDown,
 };
 
 export function ProductsTable({
@@ -48,25 +38,27 @@ export function ProductsTable({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col *:data-[slot=table-container]:min-h-0 *:data-[slot=table-container]:flex-1 *:data-[slot=table-container]:overflow-auto">
-      <Table aria-label="Products" className="border-border/60 min-w-280 border-separate border-spacing-0 border-b">
+      <Table aria-label="Tools" className="border-border/60 w-full min-w-220 border-separate border-spacing-0 border-b">
         <TableHeader className="bg-background sticky top-0 z-10">
           {table.getHeaderGroups().map((group) => (
             <TableRow key={group.id} className="border-border/60 hover:bg-transparent">
               {group.headers.map((header) => {
                 const Icon = headerIcons[header.column.id];
                 const right = header.column.id === "price" || header.column.id === "sold";
+                const isSelect = header.column.id === "select";
+                const isActions = header.column.id === "actions";
                 return (
                   <TableHead
                     key={header.id}
                     style={{
-                      width: header.getSize(),
+                      width: isSelect || isActions ? header.getSize() : undefined,
                       minWidth: header.column.columnDef.minSize,
                       maxWidth: header.column.columnDef.maxSize,
                     }}
                     className={cn(
-                      "border-border/50 bg-background h-10 border-t border-r border-b px-4.5 font-[450] last:border-r-0",
-                      header.column.id === "select" && "px-0 text-center",
-                      header.column.id === "actions" && "px-2.5",
+                      "border-border/50 bg-background h-10 border-t border-r border-b px-4 font-[450] last:border-r-0",
+                      isSelect && "w-11 px-0",
+                      isActions && "w-12 px-2",
                     )}
                   >
                     {!header.isPlaceholder && (
@@ -74,7 +66,7 @@ export function ProductsTable({
                         className={cn(
                           "text-muted-foreground flex w-full items-center gap-2",
                           right && "justify-end",
-                          header.column.id === "select" && "justify-center",
+                          (isSelect || isActions) && "justify-center",
                         )}
                       >
                         {Icon && <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
@@ -94,24 +86,37 @@ export function ProductsTable({
               data-state={table.state.rowSelection[row.id] ? "selected" : undefined}
               className="border-border/60 hover:bg-muted/30 last:*:border-b-0"
             >
-              {row.getVisibleCells().map((cell) => (
-                <TableCell
-                  key={cell.id}
-                  style={{
-                    width: cell.column.getSize(),
-                    minWidth: cell.column.columnDef.minSize,
-                    maxWidth: cell.column.columnDef.maxSize,
-                  }}
-                  className={cn(
-                    "border-border/50 h-12 border-r border-b px-4.5 py-2 last:border-r-0",
-                    cell.column.id === "select" && "px-0 text-center",
-                    cell.column.id === "actions" && "px-2.5",
-                    (cell.column.id === "price" || cell.column.id === "sold") && "text-right",
-                  )}
-                >
-                  <table.FlexRender cell={cell} />
-                </TableCell>
-              ))}
+              {row.getVisibleCells().map((cell) => {
+                const isSelect = cell.column.id === "select";
+                const isActions = cell.column.id === "actions";
+                const isRight = cell.column.id === "price" || cell.column.id === "sold";
+                return (
+                  <TableCell
+                    key={cell.id}
+                    style={{
+                      width: isSelect || isActions ? cell.column.getSize() : undefined,
+                      minWidth: cell.column.columnDef.minSize,
+                      maxWidth: cell.column.columnDef.maxSize,
+                    }}
+                    className={cn(
+                      "border-border/50 h-12 border-r border-b px-4 py-2 align-middle last:border-r-0",
+                      isSelect && "w-11 px-0",
+                      isActions && "w-12 px-2",
+                      isRight && "text-right",
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "flex items-center",
+                        (isSelect || isActions) && "w-full justify-center",
+                        isRight && "justify-end",
+                      )}
+                    >
+                      <table.FlexRender cell={cell} />
+                    </div>
+                  </TableCell>
+                );
+              })}
             </TableRow>
           ))}
           {!table.getRowModel().rows.length && (
@@ -119,7 +124,7 @@ export function ProductsTable({
               <TableCell colSpan={table.getVisibleLeafColumns().length}>
                 <Empty>
                   <EmptyHeader>
-                    <EmptyTitle>No products found</EmptyTitle>
+                    <EmptyTitle>No tools found</EmptyTitle>
                     <EmptyDescription>Try another search or clear your filters.</EmptyDescription>
                   </EmptyHeader>
                   <Button variant="outline" size="sm" onClick={onReset}>
@@ -131,10 +136,10 @@ export function ProductsTable({
           )}
         </TableBody>
       </Table>
-      <footer className="bg-background flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-3 border-t px-4 py-2 text-sm">
+      <footer className="bg-background flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-3 border-t px-4 py-2 text-sm md:px-6">
         <div className="text-muted-foreground flex flex-wrap items-center gap-4">
           <span className="tabular-nums" aria-live="polite">
-            {total ? pageIndex * pageSize + 1 : 0} – {Math.min((pageIndex + 1) * pageSize, total)} of {total} products
+            {total ? pageIndex * pageSize + 1 : 0} – {Math.min((pageIndex + 1) * pageSize, total)} of {total} tools
             {selected > 0 && ` · ${selected} selected`}
           </span>
           <div className="flex items-center gap-2">
@@ -161,7 +166,7 @@ export function ProductsTable({
             </Select>
           </div>
         </div>
-        <nav aria-label="Product pages" className="flex items-center gap-1">
+        <nav aria-label="Tools pages" className="flex items-center gap-1">
           <Button
             variant="outline"
             size="icon-sm"

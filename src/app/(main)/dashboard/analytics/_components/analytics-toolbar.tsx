@@ -1,4 +1,6 @@
-import { Ellipsis, FileDown, FileUp, RefreshCw, Share2 } from "lucide-react";
+"use client";
+
+import { Ellipsis, FileDown, FileUp, PackagePlus, RefreshCw, ShieldCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -16,7 +18,7 @@ export function AnalyticsToolbar() {
   return (
     <div className="flex items-center gap-2">
       <Select defaultValue="last-4-weeks">
-        <SelectTrigger className="w-34">
+        <SelectTrigger className="w-36">
           <SelectValue placeholder="Select range" />
         </SelectTrigger>
         <SelectContent>
@@ -31,31 +33,35 @@ export function AnalyticsToolbar() {
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="icon" variant="outline" aria-label="More analytics actions">
+          <Button size="icon" variant="outline" aria-label="More inventory actions">
             <Ellipsis />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuContent align="end" className="w-52">
           <DropdownMenuGroup>
-            <DropdownMenuLabel>Analytics actions</DropdownMenuLabel>
+            <DropdownMenuLabel>Outstation & Audit</DropdownMenuLabel>
+            <DropdownMenuItem>
+              <PackagePlus />
+              New outstation kit
+            </DropdownMenuItem>
+            <DropdownMenuItem>
+              <ShieldCheck />
+              Start spot audit
+            </DropdownMenuItem>
             <DropdownMenuItem>
               <FileDown />
-              Export report
+              Export audit log
             </DropdownMenuItem>
             <DropdownMenuItem>
               <FileUp />
-              Import data
-            </DropdownMenuItem>
-            <DropdownMenuItem>
-              <Share2 />
-              Share dashboard
+              Import tool list
             </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
             <DropdownMenuItem>
               <RefreshCw />
-              Refresh metrics
+              Sync stock counts
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>

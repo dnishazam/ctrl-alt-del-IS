@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { useRouter } from "next/navigation";
 
-import { Search } from "lucide-react";
+import { FolderKanban, Search, UserRound, UsersRound, Wrench } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -20,10 +20,19 @@ import {
 import type { NavMainItem } from "@/navigation/sidebar/sidebar-items";
 import { sidebarItems } from "@/navigation/sidebar/sidebar-items";
 
+export interface DbSearchEntry {
+  id: string;
+  group: "Tools" | "Categories" | "Teams" | "Users";
+  label: string;
+  sublabel?: string;
+  url: string;
+}
+
 type SearchItem = {
   id: string;
   group: string;
   label: string;
+  sublabel?: string;
   url: string;
   icon?: NavMainItem["icon"];
   disabled?: boolean;
@@ -36,7 +45,7 @@ function getSubItemGroup(groupLabel: string | undefined, itemTitle: string) {
   return sidebarGroupLabels.has(itemTitle) ? (groupLabel ?? "Other") : itemTitle;
 }
 
-const searchItems: SearchItem[] = sidebarItems.flatMap((group) =>
+const navSearchItems: SearchItem[] = sidebarItems.flatMap((group) =>
   group.items.flatMap((item) => {
     if (item.subItems) {
       return item.subItems.map((sub) => ({
@@ -63,11 +72,22 @@ const searchItems: SearchItem[] = sidebarItems.flatMap((group) =>
   }),
 );
 
+function getDbGroupIcon(group: DbSearchEntry["group"]) {
+  switch (group) {
+    case "Tools":
+      return Wrench;
+    case "Categories":
+      return FolderKanban;
+    case "Teams":
+      return UsersRound;
+    case "Users":
+      return UserRound;
+  }
+}
+
 function getAvailableItems(items: SearchItem[]) {
   return items.filter((item) => !item.disabled && !item.url.includes("coming-soon"));
 }
-
-const recommendations = getAvailableItems(searchItems);
 
 function groupBy(items: SearchItem[]) {
   const groups = [...new Set(items.map((item) => item.group))];
@@ -77,10 +97,24 @@ function groupBy(items: SearchItem[]) {
   }));
 }
 
-export function SearchDialog() {
+export function SearchDialog({ dbEntries = [] }: { readonly dbEntries?: ReadonlyArray<DbSearchEntry> }) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const router = useRouter();
+
+  const allItems = React.useMemo<SearchItem[]>(() => {
+    const mappedDb: SearchItem[] = dbEntries.map((entry) => ({
+      id: `db-${entry.group}-${entry.id}`,
+      group: entry.group,
+      label: entry.label,
+      sublabel: entry.sublabel,
+      url: entry.url,
+      icon: getDbGroupIcon(entry.group),
+    }));
+    return [...navSearchItems, ...mappedDb];
+  }, [dbEntries]);
+
+  const recommendations = React.useMemo(() => getAvailableItems(allItems), [allItems]);
 
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -117,12 +151,15 @@ export function SearchDialog() {
             <CommandItem
               disabled={item.disabled}
               key={`${group}-${item.id}`}
-              value={`${item.group} ${item.label}`}
+              value={`${item.group} ${item.label} ${item.sublabel ?? ""}`}
               onSelect={() => handleSelect(item)}
             >
-              <span className="flex min-w-0 items-center gap-2">
-                {item.icon && <item.icon />}
-                <span className="truncate">{item.label}</span>
+              <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-2">
+                  {item.icon && <item.icon className="size-4 shrink-0" />}
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {item.sublabel && <span className="text-muted-foreground shrink-0 text-xs">{item.sublabel}</span>}
               </span>
             </CommandItem>
           ))}
@@ -145,10 +182,14 @@ export function SearchDialog() {
       </Button>
       <CommandDialog open={open} onOpenChange={handleOpenChange}>
         <Command>
-          <CommandInput placeholder="Search dashboards, users, and more…" value={query} onValueChange={setQuery} />
+          <CommandInput
+            placeholder="Search tools, categories, teams, users, and pages…"
+            value={query}
+            onValueChange={setQuery}
+          />
           <CommandList>
             <CommandEmpty>No results found.</CommandEmpty>
-            {query ? renderGroups(searchItems) : renderGroups(recommendations)}
+            {query ? renderGroups(allItems) : renderGroups(recommendations)}
           </CommandList>
         </Command>
       </CommandDialog>

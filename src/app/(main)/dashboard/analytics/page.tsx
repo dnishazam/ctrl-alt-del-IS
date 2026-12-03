@@ -1,6 +1,6 @@
-import type { Metadata } from "next";
+import type { RowDataPacket } from "mysql2/promise";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { db } from "@/lib/db";
 
 import { AnalyticsKpiStrip } from "./_components/analytics-kpi-strip";
 import { AnalyticsToolbar } from "./_components/analytics-toolbar";
@@ -9,87 +9,210 @@ import { TopPages } from "./_components/top-pages";
 import { TopTrafficSources } from "./_components/top-traffic-sources";
 import { TrafficQuality } from "./_components/traffic-quality";
 
-// Import this stylesheet in any page or component that renders country flag classes.
-import "@/styles/flag-icons/flags.css";
+export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Open Source Analytics Dashboard with shadcn/ui",
-  description:
-    "Explore an open source analytics dashboard with traffic metrics, realtime visitors, page performance, and conversion insights.",
-  alternates: {
-    canonical: "/dashboard/analytics",
-  },
-};
+interface KpiQueryRow extends RowDataPacket {
+  total_tools: number;
+  available_units: number;
+  on_outstation_units: number;
+  active_trips: number;
+  missing_or_damaged_units: number;
+  maintenance_units: number;
+}
 
-export default function Page() {
+interface TopToolQueryRow extends RowDataPacket {
+  id: number;
+  tool: string;
+  trips: number;
+  available_qty: number;
+  total_qty: number;
+  missing_qty: number;
+}
+
+interface CategoryQueryRow extends RowDataPacket {
+  name: string;
+  count: number;
+}
+
+interface LocationQueryRow extends RowDataPacket {
+  name: string;
+  count: number;
+}
+
+interface PicQueryRow extends RowDataPacket {
+  name: string;
+  count: number;
+}
+
+interface SiteActivityRow extends RowDataPacket {
+  code: string;
+  site: string;
+  count: number;
+}
+
+interface AuditLogTrendRow extends RowDataPacket {
+  day_label: string;
+  issue_count: number;
+  total_events: number;
+}
+
+export default async function Page() {
+  const [kpiRows] = await db.query<KpiQueryRow[]>(`
+    SELECT
+      COALESCE(SUM(total_qty), 0) AS total_tools,
+      COALESCE(SUM(available_qty), 0) AS available_units,
+      COALESCE(SUM(CASE WHEN status IN ('on_outstation', 'partial_out') THEN GREATEST(total_qty - available_qty, 0) ELSE 0 END), 0) AS on_outstation_units,
+      (SELECT COUNT(*) FROM outstation_dispatches WHERE status IN ('checked_out', 'partially_returned', 'overdue')) AS active_trips,
+      COALESCE(SUM(CASE WHEN status = 'missing' OR \`condition\` = 'damaged' THEN total_qty ELSE 0 END), 0) AS missing_or_damaged_units,
+      COALESCE(SUM(CASE WHEN status = 'maintenance' THEN total_qty ELSE 0 END), 0) AS maintenance_units
+    FROM tools
+  `);
+
+  const [topToolsRows] = await db.query<TopToolQueryRow[]>(`
+    SELECT
+      t.id,
+      t.name AS tool,
+      COUNT(di.id) AS trips,
+      t.available_qty,
+      t.total_qty,
+      COALESCE(SUM(di.qty_missing), 0) AS missing_qty
+    FROM tools t
+    LEFT JOIN dispatch_items di ON di.tool_id = t.id
+    GROUP BY t.id, t.name, t.available_qty, t.total_qty
+    ORDER BY trips DESC, t.id ASC
+    LIMIT 5
+  `);
+
+  const [categoryRows] = await db.query<CategoryQueryRow[]>(`
+    SELECT
+      tc.name,
+      COALESCE(SUM(t.total_qty), 0) AS count
+    FROM tool_categories tc
+    LEFT JOIN tools t ON t.category_id = tc.id
+    GROUP BY tc.id, tc.name
+    ORDER BY count DESC
+    LIMIT 5
+  `);
+
+  const [locationRows] = await db.query<LocationQueryRow[]>(`
+    SELECT
+      COALESCE(storage_location, 'Main Store') AS name,
+      COALESCE(SUM(total_qty), 0) AS count
+    FROM tools
+    GROUP BY storage_location
+    ORDER BY count DESC
+    LIMIT 5
+  `);
+
+  const [picRows] = await db.query<PicQueryRow[]>(`
+    SELECT
+      u.name,
+      COALESCE(SUM(di.qty_out - di.qty_returned), 0) AS count
+    FROM users u
+    LEFT JOIN outstation_dispatches od ON od.pic_user_id = u.id AND od.status IN ('checked_out', 'partially_returned', 'overdue')
+    LEFT JOIN dispatch_items di ON di.dispatch_id = od.id
+    GROUP BY u.id, u.name
+    ORDER BY count DESC
+    LIMIT 5
+  `);
+
+  const [siteRows] = await db.query<SiteActivityRow[]>(`
+    SELECT
+      UPPER(LEFT(REGEXP_REPLACE(od.destination, '[^A-Za-z]', ''), 4)) AS code,
+      od.destination AS site,
+      COALESCE(SUM(di.qty_out - di.qty_returned), 0) AS count
+    FROM outstation_dispatches od
+    LEFT JOIN dispatch_items di ON di.dispatch_id = od.id
+    WHERE od.status IN ('checked_out', 'partially_returned', 'overdue')
+    GROUP BY od.id, od.destination
+    ORDER BY count DESC
+    LIMIT 4
+  `);
+
+  const [auditTrendRows] = await db.query<AuditLogTrendRow[]>(`
+    SELECT
+      DATE_FORMAT(created_at, '%b %d') AS day_label,
+      SUM(CASE WHEN action IN ('return_damaged', 'reported_missing') THEN 1 ELSE 0 END) AS issue_count,
+      COUNT(*) AS total_events
+    FROM audit_logs
+    GROUP BY DATE(created_at), DATE_FORMAT(created_at, '%b %d')
+    ORDER BY DATE(created_at) ASC
+    LIMIT 14
+  `);
+
+  const kpi = kpiRows[0] ?? {
+    total_tools: 0,
+    available_units: 0,
+    on_outstation_units: 0,
+    active_trips: 0,
+    missing_or_damaged_units: 0,
+    maintenance_units: 0,
+  };
+
   return (
-    <div className="flex flex-col gap-4">
-      <div className="space-y-1">
-        <h1 className="text-3xl tracking-tight">Hello, Aiy</h1>
-        <p className="text-muted-foreground text-sm">
-          Monitor traffic, engagement, and conversion performance in one view.
-        </p>
+    <div className="flex flex-col gap-4 p-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-medium">Inventory & Outstation Audit</h1>
+        <AnalyticsToolbar />
       </div>
 
-      <Tabs defaultValue="overview" className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <TabsList className="gap-1">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="audience">Audience</TabsTrigger>
-            <TabsTrigger value="acquisition">Acquisition</TabsTrigger>
-            <TabsTrigger value="engagement">Engagement</TabsTrigger>
-            <TabsTrigger value="conversions">Conversions</TabsTrigger>
-          </TabsList>
+      <AnalyticsKpiStrip
+        totalTools={Number(kpi.total_tools)}
+        availableUnits={Number(kpi.available_units)}
+        onOutstationUnits={Number(kpi.on_outstation_units)}
+        activeTrips={Number(kpi.active_trips)}
+        missingOrDamagedUnits={Number(kpi.missing_or_damaged_units)}
+        maintenanceUnits={Number(kpi.maintenance_units)}
+      />
 
-          <AnalyticsToolbar />
-        </div>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <RealtimeVisitors
+          onOutstationUnits={Number(kpi.on_outstation_units)}
+          activeTrips={Number(kpi.active_trips)}
+          sites={siteRows.map((s) => ({
+            code: s.code || "SITE",
+            site: s.site,
+            count: Number(s.count),
+          }))}
+        />
 
-        <TabsContent value="overview" className="flex flex-col gap-4">
-          <AnalyticsKpiStrip />
+        <TopPages
+          items={topToolsRows.map((row) => ({
+            id: row.id,
+            tool: row.tool,
+            trips: String(row.trips),
+            avail: `${row.available_qty}/${row.total_qty}`,
+            missing: String(row.missing_qty),
+          }))}
+        />
 
-          <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
-            <div className="xl:col-span-7">
-              <TrafficQuality />
-            </div>
-            <div className="xl:col-span-5">
-              <RealtimeVisitors />
-            </div>
-          </div>
+        <TopTrafficSources
+          categories={categoryRows.map((c) => ({
+            name: c.name,
+            count: Number(c.count),
+            label: String(c.count),
+          }))}
+          locations={locationRows.map((l) => ({
+            name: l.name,
+            count: Number(l.count),
+            label: String(l.count),
+          }))}
+          pics={picRows.map((p) => ({
+            name: p.name,
+            count: Number(p.count),
+            label: String(p.count),
+          }))}
+        />
+      </div>
 
-          <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
-            <div className="xl:col-span-7">
-              <TopPages />
-            </div>
-            <div className="xl:col-span-5 xl:col-start-8">
-              <TopTrafficSources />
-            </div>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="audience">
-          <div className="border-border text-muted-foreground flex h-64 items-center justify-center rounded-xl border border-dashed">
-            Audience view coming soon.
-          </div>
-        </TabsContent>
-
-        <TabsContent value="acquisition">
-          <div className="border-border text-muted-foreground flex h-64 items-center justify-center rounded-xl border border-dashed">
-            Acquisition view coming soon.
-          </div>
-        </TabsContent>
-
-        <TabsContent value="engagement">
-          <div className="border-border text-muted-foreground flex h-64 items-center justify-center rounded-xl border border-dashed">
-            Engagement view coming soon.
-          </div>
-        </TabsContent>
-
-        <TabsContent value="conversions">
-          <div className="border-border text-muted-foreground flex h-64 items-center justify-center rounded-xl border border-dashed">
-            Conversions view coming soon.
-          </div>
-        </TabsContent>
-      </Tabs>
+      <TrafficQuality
+        series={auditTrendRows.map((r, idx) => ({
+          label: r.day_label,
+          issueCount: Number(r.issue_count),
+          totalEvents: Number(r.total_events),
+          index: idx + 1,
+        }))}
+      />
     </div>
   );
 }

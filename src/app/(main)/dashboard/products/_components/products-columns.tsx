@@ -1,8 +1,7 @@
 "use client";
 
-import { type ColumnDef, Subscribe } from "@tanstack/react-table";
-import { cn } from "cn";
-import { Copy, MoreHorizontal, Pencil } from "lucide-react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { AlertTriangle, CheckCircle2, Copy, Ellipsis, Pencil, Wrench } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,170 +9,175 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
-import { currency, number, type Product, type ProductStatus } from "./data";
+import { currency, number, type Product } from "./data";
 
-const statusColors: Record<ProductStatus, string> = {
-  Active: "bg-emerald-200 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400",
-  Draft: "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
-  Archived: "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-};
+// biome-ignore lint/suspicious/noExplicitAny: matches v9 ColumnDef generic contract with DataTableFeatures
+export type ProductColumnDef = ColumnDef<DataTableFeatures, Product, any>;
+
+function formatStatusLabel(raw: string): string {
+  const cleaned = raw.trim().replaceAll("_", " ").toLowerCase();
+  if (!cleaned) return "Available";
+  return cleaned.replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
 
 export function createProductsColumns(
   onEdit: (product: Product) => void,
   onDuplicate: (product: Product) => void,
-): ColumnDef<DataTableFeatures, Product>[] {
+  onStatusChange: (product: Product, nextStatus: "Maintenance" | "Missing" | "Normal") => void,
+): ProductColumnDef[] {
   return [
     {
       id: "select",
-      size: 56,
-      minSize: 56,
-      maxSize: 56,
+      size: 44,
+      minSize: 44,
+      maxSize: 44,
       header: ({ table }) => (
-        <Subscribe
-          source={table.store}
-          selector={() => ({
-            checked:
-              table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && ("indeterminate" as const)),
-            disabled: !table.getRowModel().rows.length,
-          })}
-        >
-          {({ checked, disabled }) => (
-            <Checkbox
-              className="mx-auto"
-              aria-label="Select all products on this page"
-              checked={checked}
-              disabled={disabled}
-              onCheckedChange={(value) => table.toggleAllPageRowsSelected(value === true)}
-            />
-          )}
-        </Subscribe>
+        <Checkbox
+          checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && "indeterminate")}
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+          aria-label="Select all rows"
+        />
       ),
       cell: ({ row }) => (
-        <Subscribe source={row.table.atoms.rowSelection} selector={(selection) => Boolean(selection?.[row.id])}>
-          {(checked) => (
-            <Checkbox
-              className="mx-auto"
-              aria-label={`Select ${row.original.name}`}
-              checked={checked}
-              onCheckedChange={(value) => row.toggleSelected(value === true)}
-            />
-          )}
-        </Subscribe>
+        <Checkbox
+          checked={row.getIsSelected()}
+          onCheckedChange={(value) => row.toggleSelected(!!value)}
+          aria-label="Select row"
+        />
       ),
-      enableSorting: false,
-      enableHiding: false,
     },
     {
       id: "search",
-      accessorFn: (product) => `${product.name} ${product.sku} ${product.category}`,
-      filterFn: "includesString",
-      enableSorting: false,
+      accessorFn: (row) => `${row.name} ${row.sku} ${row.category} ${row.status}`,
+      filterFn: (row, _columnId, filterValue) => {
+        const q = String(filterValue ?? "")
+          .trim()
+          .toLowerCase();
+        if (!q) return true;
+        return String(row.getValue("search") ?? "")
+          .toLowerCase()
+          .includes(q);
+      },
     },
     {
       accessorKey: "name",
-      header: "Product",
-      cell: ({ row }) => (
-        <button
-          type="button"
-          onClick={() => onEdit(row.original)}
-          className="hover:text-primary focus-visible:ring-ring max-w-72 truncate rounded-sm text-left outline-none focus-visible:ring-2"
-        >
-          {row.original.name}
-        </button>
-      ),
+      header: "Tool",
+      minSize: 200,
+      cell: ({ row }) => <span className="font-medium">{row.original.name}</span>,
     },
     {
       accessorKey: "sku",
-      header: "SKU",
-      cell: ({ row }) => <span className="text-muted-foreground font-mono text-xs">{row.original.sku}</span>,
+      header: "Code / SKU",
+      minSize: 120,
+      cell: ({ row }) => <span className="font-mono text-xs">{row.original.sku}</span>,
     },
-    { accessorKey: "category", header: "Category", filterFn: "equalsString" },
+    {
+      accessorKey: "category",
+      header: "Category",
+      minSize: 140,
+      filterFn: (row, columnId, filterValue) => {
+        const val = String(filterValue ?? "All");
+        if (!val || val === "All") return true;
+        return String(row.getValue(columnId) ?? "") === val;
+      },
+    },
     {
       accessorKey: "status",
       header: "Status",
-      filterFn: "equalsString",
-      cell: ({ row }) => (
-        <Badge variant="secondary" className={cn("rounded-md", statusColors[row.original.status])}>
-          {row.original.status}
-        </Badge>
-      ),
+      minSize: 120,
+      filterFn: (row, columnId, filterValue) => {
+        const val = String(filterValue ?? "All");
+        if (!val || val === "All") return true;
+        const current = formatStatusLabel(String(row.getValue(columnId) ?? ""));
+        return current.toLowerCase() === val.toLowerCase();
+      },
+      cell: ({ row }) => {
+        const label = formatStatusLabel(String(row.original.status ?? "Available"));
+        const isMissing = label === "Missing" || label === "Retired" || label === "Archived";
+        const isMaintenance = label === "Maintenance";
+        return <Badge variant={isMissing ? "destructive" : isMaintenance ? "secondary" : "default"}>{label}</Badge>;
+      },
     },
     {
       accessorKey: "stock",
-      header: "Inventory",
-      cell: ({ row }) => (
-        <Badge
-          variant="secondary"
-          className={cn("rounded-md tabular-nums", {
-            "bg-rose-200 text-rose-800 dark:bg-rose-950 dark:text-rose-400": row.original.stock === 0,
-            "bg-orange-200 text-orange-800 dark:bg-orange-950 dark:text-orange-400":
-              row.original.stock > 0 && row.original.stock <= 10,
-            "bg-sky-200 text-sky-800 dark:bg-sky-950 dark:text-sky-400": row.original.stock > 10,
-          })}
-        >
-          {row.original.stock === 0 && "Out of stock"}
-          {row.original.stock > 0 && (
-            <>
-              {number.format(row.original.stock)} in stock
-              {row.original.stock <= 10 && " · Low stock"}
-            </>
-          )}
-        </Badge>
-      ),
+      header: "Available",
+      minSize: 120,
+      cell: ({ row }) => {
+        const qty = Number(row.original.stock ?? 0);
+        return (
+          <Badge variant={qty === 0 ? "destructive" : "default"} className="tabular-nums">
+            {number.format(qty)} available
+          </Badge>
+        );
+      },
     },
     {
       accessorKey: "price",
-      header: "Price",
-      cell: ({ row }) => <span className="tabular-nums">{currency.format(row.original.price)}</span>,
+      header: "Unit value",
+      minSize: 110,
+      cell: ({ row }) => <span className="tabular-nums">{currency.format(Number(row.original.price ?? 0))}</span>,
     },
     {
       accessorKey: "sold",
-      header: "Units sold",
-      cell: ({ row }) => <span className="tabular-nums">{number.format(row.original.sold)}</span>,
+      header: "Dispatched",
+      minSize: 110,
+      cell: ({ row }) => <span className="tabular-nums">{number.format(Number(row.original.sold ?? 0))}</span>,
     },
     {
       id: "actions",
-      size: 56,
-      minSize: 56,
-      maxSize: 56,
-      header: () => <span className="sr-only">Actions</span>,
-      enableSorting: false,
-      enableHiding: false,
-      cell: ({ row }) => (
-        <div className="flex justify-center">
+      size: 48,
+      minSize: 48,
+      maxSize: 48,
+      cell: ({ row }) => {
+        const item = row.original;
+        const currentStatus = formatStatusLabel(String(item.status ?? ""));
+        const isException = currentStatus === "Maintenance" || currentStatus === "Missing";
+
+        return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${row.original.name}`}>
-                <MoreHorizontal />
+              <Button variant="ghost" size="icon" aria-label="Row actions">
+                <Ellipsis />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuGroup>
-                <DropdownMenuItem onSelect={() => onEdit(row.original)}>
-                  <Pencil />
-                  Edit product
+              <DropdownMenuItem onClick={() => onEdit(item)}>
+                <Pencil className="mr-2 size-4" />
+                Edit tool
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onDuplicate(item)}>
+                <Copy className="mr-2 size-4" />
+                Duplicate
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {currentStatus !== "Maintenance" && (
+                <DropdownMenuItem onClick={() => onStatusChange(item, "Maintenance")}>
+                  <Wrench className="mr-2 size-4" />
+                  Mark as Maintenance
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() => {
-                    onDuplicate(row.original);
-                    row.table.resetColumnFilters();
-                    row.table.setPageIndex(0);
-                  }}
-                >
-                  <Copy />
-                  Duplicate
+              )}
+              {currentStatus !== "Missing" && (
+                <DropdownMenuItem variant="destructive" onClick={() => onStatusChange(item, "Missing")}>
+                  <AlertTriangle className="mr-2 size-4" />
+                  Mark as Missing
                 </DropdownMenuItem>
-              </DropdownMenuGroup>
+              )}
+              {isException && (
+                <DropdownMenuItem onClick={() => onStatusChange(item, "Normal")}>
+                  <CheckCircle2 className="mr-2 size-4" />
+                  Restore to normal
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
-      ),
+        );
+      },
     },
   ];
 }

@@ -1,8 +1,11 @@
 "use client";
 
+import { useState } from "react";
+
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PackagePlus, X } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
@@ -16,258 +19,239 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
-import { categories, statuses } from "./data";
-import { maxProductImageSize, ProductImagesField, productImageTypes } from "./product-images-field";
+import { createTool } from "./actions";
 
-const productSchema = z.object({
-  name: z.string().trim().min(1, "Enter a product name.").max(100, "Use 100 characters or fewer."),
-  description: z.string().trim().min(1, "Enter a product description.").max(2000, "Use 2,000 characters or fewer."),
-  images: z
-    .array(z.custom<File>((value) => typeof File !== "undefined" && value instanceof File))
-    .max(5, "Select up to 5 images.")
-    .refine((files) => files.every((file) => productImageTypes.includes(file.type)), "Use JPG, PNG, or WebP images.")
-    .refine(
-      (files) => files.every((file) => file.size > 0 && file.size <= maxProductImageSize),
-      "Each image must be non-empty and no larger than 5 MB.",
-    ),
+export interface ToolCategoryOption {
+  id: number;
+  name: string;
+}
+
+const addToolSchema = z.object({
+  name: z.string().trim().min(1, "Enter a tool name.").max(120),
   sku: z
     .string()
     .trim()
-    .min(1, "Enter a SKU.")
-    .max(40, "Use 40 characters or fewer.")
+    .min(1, "Enter a tool code / SKU.")
+    .max(50)
     .regex(/^[A-Za-z0-9_-]+$/, "Use letters, numbers, hyphens, or underscores."),
-  category: z.enum(categories),
-  status: z.enum(statuses),
-  price: z
-    .string()
-    .min(1, "Enter a price.")
-    .regex(/^\d+(\.\d{1,2})?$/, "Enter a non-negative price with up to two decimal places.")
-    .refine((value) => Number(value) <= 1_000_000, "Price must not exceed $1,000,000."),
-  stock: z
-    .string()
-    .min(1, "Enter a stock quantity.")
-    .regex(/^\d+$/, "Enter a non-negative whole number.")
-    .refine((value) => Number(value) <= 1_000_000, "Stock must not exceed 1,000,000."),
+  categoryId: z.string().min(1, "Select a category."),
+  totalQty: z.string().min(1, "Enter total quantity.").regex(/^\d+$/, "Enter a whole number."),
+  availableQty: z.string().min(1, "Enter available quantity.").regex(/^\d+$/, "Enter a whole number."),
+  location: z.string().trim().max(120).optional(),
+  notes: z.string().trim().max(2000).optional(),
 });
 
-type ProductFormValues = z.infer<typeof productSchema>;
+type AddToolFormValues = z.infer<typeof addToolSchema>;
 
-export function AddProductDrawer() {
-  const form = useForm<ProductFormValues>({
-    resolver: zodResolver(productSchema),
+export function AddProductDrawer({
+  categories,
+  onCreated,
+}: {
+  categories: ToolCategoryOption[];
+  onCreated?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [serverError, setServerError] = useState("");
+
+  const defaultCategoryId = categories[0] ? String(categories[0].id) : "";
+
+  const form = useForm<AddToolFormValues>({
+    resolver: zodResolver(addToolSchema),
     mode: "onBlur",
     defaultValues: {
       name: "",
-      description: "",
-      images: [],
       sku: "",
-      category: "Clothing",
-      status: "Draft",
-      price: "",
-      stock: "0",
+      categoryId: defaultCategoryId,
+      totalQty: "1",
+      availableQty: "1",
+      location: "",
+      notes: "",
     },
   });
-  const { errors } = form.formState;
+
+  const { errors, isSubmitting } = form.formState;
+
+  async function onSubmit(values: AddToolFormValues) {
+    setServerError("");
+    const result = await createTool({
+      name: values.name,
+      sku: values.sku,
+      categoryId: Number(values.categoryId),
+      totalQty: Number(values.totalQty),
+      availableQty: Number(values.availableQty),
+      location: values.location ?? "",
+      notes: values.notes ?? "",
+    });
+
+    if (!result.ok) {
+      setServerError(result.error);
+      toast.error(result.error);
+      return;
+    }
+
+    toast.success("Tool added to MySQL inventory.");
+    form.reset({
+      name: "",
+      sku: "",
+      categoryId: defaultCategoryId,
+      totalQty: "1",
+      availableQty: "1",
+      location: "",
+      notes: "",
+    });
+    setOpen(false);
+    onCreated?.();
+  }
 
   return (
     <Drawer
       direction="right"
-      onOpenChange={(open) => {
-        if (!open) form.reset();
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen);
+        setServerError("");
+        if (!nextOpen) form.reset();
       }}
     >
       <DrawerTrigger asChild>
         <Button size="sm">
           <PackagePlus data-icon="inline-start" />
-          Add product
+          Add tool
         </Button>
       </DrawerTrigger>
       <DrawerContent className="data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-lg">
         <DrawerHeader className="shrink-0 border-b">
           <div className="flex items-start justify-between gap-3">
             <div className="flex flex-col gap-1">
-              <DrawerTitle>Add product</DrawerTitle>
-              <DrawerDescription>Enter product details, pricing, and inventory.</DrawerDescription>
+              <DrawerTitle>Add tool</DrawerTitle>
+              <DrawerDescription>Add a tool or outstation kit item directly to `tool_audit_db`.</DrawerDescription>
             </div>
             <DrawerClose asChild>
-              <Button variant="ghost" size="icon-sm" aria-label="Close add product">
+              <Button variant="ghost" size="icon-sm" aria-label="Close add tool">
                 <X />
               </Button>
             </DrawerClose>
           </div>
         </DrawerHeader>
-        <form className="flex min-h-0 flex-1 flex-col" noValidate onSubmit={form.handleSubmit(() => undefined)}>
+        <form className="flex min-h-0 flex-1 flex-col" noValidate onSubmit={form.handleSubmit(onSubmit)}>
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
             <FieldGroup>
               <Field data-invalid={!!errors.name}>
-                <FieldLabel htmlFor="add-product-name">Product name</FieldLabel>
+                <FieldLabel htmlFor="add-tool-name">Tool name</FieldLabel>
                 <Input
-                  id="add-product-name"
-                  placeholder="e.g. Organic Cotton Crew Tee"
+                  id="add-tool-name"
+                  placeholder="e.g. Fluke 117 Multimeter"
                   autoComplete="off"
                   aria-invalid={!!errors.name}
-                  aria-describedby={errors.name ? "add-product-name-error" : undefined}
                   {...form.register("name")}
                 />
-                {errors.name && <FieldError id="add-product-name-error">{errors.name.message}</FieldError>}
+                {errors.name && <FieldError>{errors.name.message}</FieldError>}
               </Field>
-              <Field data-invalid={!!errors.description}>
-                <FieldLabel htmlFor="add-product-description">Description</FieldLabel>
-                <Textarea
-                  id="add-product-description"
-                  rows={4}
-                  className="max-h-48 min-h-24"
-                  placeholder="Describe the product, materials, and key features."
-                  aria-invalid={!!errors.description}
-                  aria-describedby={errors.description ? "add-product-description-error" : undefined}
-                  {...form.register("description")}
-                />
-                {errors.description && (
-                  <FieldError id="add-product-description-error">{errors.description.message}</FieldError>
-                )}
-              </Field>
-              <Controller
-                name="images"
-                control={form.control}
-                defaultValue={[]}
-                render={({ field, fieldState }) => (
-                  <ProductImagesField
-                    files={field.value}
-                    inputRef={field.ref}
-                    onBlur={field.onBlur}
-                    error={fieldState.error?.message}
-                    onChange={(files) => {
-                      form.setValue("images", files, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
-                    }}
-                  />
-                )}
-              />
+
               <Field data-invalid={!!errors.sku}>
-                <FieldLabel htmlFor="add-product-sku">SKU</FieldLabel>
+                <FieldLabel htmlFor="add-tool-sku">Tool code / SKU</FieldLabel>
                 <Input
-                  id="add-product-sku"
-                  placeholder="e.g. CL-TEE-105"
+                  id="add-tool-sku"
+                  placeholder="e.g. TLS-MM-001"
                   autoComplete="off"
                   aria-invalid={!!errors.sku}
-                  aria-describedby={errors.sku ? "add-product-sku-error" : undefined}
                   {...form.register("sku")}
                 />
-                {errors.sku && <FieldError id="add-product-sku-error">{errors.sku.message}</FieldError>}
+                {errors.sku && <FieldError>{errors.sku.message}</FieldError>}
               </Field>
+
+              <Controller
+                name="categoryId"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="add-tool-category">Category</FieldLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger id="add-tool-category" className="w-full" aria-invalid={fieldState.invalid}>
+                        <SelectValue placeholder="Select category" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {categories.map((cat) => (
+                            <SelectItem key={cat.id} value={String(cat.id)}>
+                              {cat.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
+                  </Field>
+                )}
+              />
+
               <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Controller
-                  name="category"
-                  control={form.control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="add-product-category">Category</FieldLabel>
-                      <Select name={field.name} value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger
-                          id="add-product-category"
-                          ref={field.ref}
-                          onBlur={field.onBlur}
-                          className="w-full"
-                          aria-invalid={fieldState.invalid}
-                          aria-describedby={fieldState.error ? "add-product-category-error" : undefined}
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {categories.map((category) => (
-                              <SelectItem key={category} value={category}>
-                                {category}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                      {fieldState.error && (
-                        <FieldError id="add-product-category-error">{fieldState.error.message}</FieldError>
-                      )}
-                    </Field>
-                  )}
-                />
-                <Controller
-                  name="status"
-                  control={form.control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="add-product-status">Status</FieldLabel>
-                      <Select name={field.name} value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger
-                          id="add-product-status"
-                          ref={field.ref}
-                          onBlur={field.onBlur}
-                          className="w-full"
-                          aria-invalid={fieldState.invalid}
-                          aria-describedby={fieldState.error ? "add-product-status-error" : undefined}
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {statuses.map((status) => (
-                              <SelectItem key={status} value={status}>
-                                {status}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                      {fieldState.error && (
-                        <FieldError id="add-product-status-error">{fieldState.error.message}</FieldError>
-                      )}
-                    </Field>
-                  )}
-                />
-                <Field data-invalid={!!errors.price}>
-                  <FieldLabel htmlFor="add-product-price">Price (USD)</FieldLabel>
+                <Field data-invalid={!!errors.totalQty}>
+                  <FieldLabel htmlFor="add-tool-total-qty">Total quantity</FieldLabel>
                   <Input
-                    id="add-product-price"
-                    type="number"
-                    min="0"
-                    max="1000000"
-                    step="0.01"
-                    placeholder="0.00"
-                    aria-invalid={!!errors.price}
-                    aria-describedby={errors.price ? "add-product-price-error" : undefined}
-                    {...form.register("price")}
-                  />
-                  {errors.price && <FieldError id="add-product-price-error">{errors.price.message}</FieldError>}
-                </Field>
-                <Field data-invalid={!!errors.stock}>
-                  <FieldLabel htmlFor="add-product-stock">Stock quantity</FieldLabel>
-                  <Input
-                    id="add-product-stock"
+                    id="add-tool-total-qty"
                     type="number"
                     min="0"
                     max="1000000"
                     step="1"
-                    aria-invalid={!!errors.stock}
-                    aria-describedby={errors.stock ? "add-product-stock-error" : undefined}
-                    {...form.register("stock")}
+                    aria-invalid={!!errors.totalQty}
+                    {...form.register("totalQty")}
                   />
-                  {errors.stock && <FieldError id="add-product-stock-error">{errors.stock.message}</FieldError>}
+                  {errors.totalQty && <FieldError>{errors.totalQty.message}</FieldError>}
+                </Field>
+
+                <Field data-invalid={!!errors.availableQty}>
+                  <FieldLabel htmlFor="add-tool-available-qty">Available quantity</FieldLabel>
+                  <Input
+                    id="add-tool-available-qty"
+                    type="number"
+                    min="0"
+                    max="1000000"
+                    step="1"
+                    aria-invalid={!!errors.availableQty}
+                    {...form.register("availableQty")}
+                  />
+                  {errors.availableQty && <FieldError>{errors.availableQty.message}</FieldError>}
                 </Field>
               </FieldGroup>
-              {form.formState.isSubmitSuccessful && form.formState.isValid && (
-                <FieldDescription role="status">Product details are valid.</FieldDescription>
-              )}
+
+              <Field data-invalid={!!errors.location}>
+                <FieldLabel htmlFor="add-tool-location">Storage location</FieldLabel>
+                <Input
+                  id="add-tool-location"
+                  placeholder="e.g. Rack A2 / Outstation Bay"
+                  autoComplete="off"
+                  {...form.register("location")}
+                />
+              </Field>
+
+              <Field data-invalid={!!errors.notes}>
+                <FieldLabel htmlFor="add-tool-notes">Notes</FieldLabel>
+                <Textarea
+                  id="add-tool-notes"
+                  rows={3}
+                  placeholder="Calibration notes, kit checklist, or remarks..."
+                  {...form.register("notes")}
+                />
+              </Field>
+
+              {serverError && <FieldError role="alert">{serverError}</FieldError>}
             </FieldGroup>
           </div>
           <DrawerFooter className="shrink-0 border-t sm:flex-row sm:justify-end">
             <DrawerClose asChild>
-              <Button type="button" variant="outline">
+              <Button type="button" variant="outline" disabled={isSubmitting}>
                 Cancel
               </Button>
             </DrawerClose>
-            <Button type="submit">Validate product</Button>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? "Saving..." : "Save tool"}
+            </Button>
           </DrawerFooter>
         </form>
       </DrawerContent>

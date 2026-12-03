@@ -1,78 +1,78 @@
+"use client";
+
 /**
- * Boot script that reads user preference values from cookies or localStorage
- * based on the configured persistence mode.
- *
- * Runs early in <head> to apply the correct data attributes before hydration,
- * preventing layout or theme flicker and keeping RootLayout fully static.
+ * Applies user preference values from localStorage or cookies before paint
+ * on the client without rendering a <script> tag inside React.
  */
-import { PREFERENCE_REGISTRY } from "@/lib/preferences/preferences-config";
+import { useLayoutEffect } from "react";
+
+import { PREFERENCE_REGISTRY, type PreferenceKey } from "@/lib/preferences/preferences-config";
+
+function readCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.split("; ").find((entry) => entry.startsWith(`${name}=`));
+  if (!match) return null;
+  const rawValue = match.slice(name.length + 1);
+  try {
+    return decodeURIComponent(rawValue);
+  } catch {
+    return rawValue;
+  }
+}
+
+function readLocal(name: string): string | null {
+  try {
+    return window.localStorage.getItem(name);
+  } catch {
+    return null;
+  }
+}
 
 export function ThemeBootScript() {
-  const registry = JSON.stringify(PREFERENCE_REGISTRY);
+  useLayoutEffect(() => {
+    try {
+      const root = document.documentElement;
+      const preferences: Record<string, string> = {};
 
-  const code = `
-    (function () {
-      try {
-        var root = document.documentElement;
-        var REGISTRY = ${registry};
+      (Object.keys(PREFERENCE_REGISTRY) as PreferenceKey[]).forEach((key) => {
+        const definition = PREFERENCE_REGISTRY[key];
+        const persistence = String(definition.persistence ?? "");
+        let value: string | null = null;
 
-        function readCookie(name) {
-          var match = document.cookie.split("; ").find(function(c) {
-            return c.startsWith(name + "=");
-          });
-          return match ? decodeURIComponent(match.split("=")[1]) : null;
+        if (persistence === "localStorage" || persistence === "local-storage") {
+          value = readLocal(key);
         }
 
-        function readLocal(name) {
-          try {
-            return window.localStorage.getItem(name);
-          } catch (e) {
-            return null;
-          }
+        if (
+          !value &&
+          (persistence === "client-cookie" || persistence === "server-cookie" || persistence === "cookie")
+        ) {
+          value = readCookie(key);
         }
 
-        function readPreference(key, definition) {
-          var mode = definition.persistence;
-          var value = null;
+        const resolvedValue =
+          value && definition.values.includes(value as never) ? value : String(definition.defaultValue);
 
-          if (mode === "localStorage") {
-            value = readLocal(key);
-          }
+        preferences[key] = resolvedValue;
+        root.setAttribute(String(definition.attribute), resolvedValue);
+      });
 
-          if (!value && (mode === "client-cookie" || mode === "server-cookie")) {
-            value = readCookie(key);
-          }
+      const mode = preferences.theme_mode;
+      const resolvedMode =
+        mode === "system" && typeof window.matchMedia === "function"
+          ? window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light"
+          : mode === "dark"
+            ? "dark"
+            : "light";
 
-          return definition.values.indexOf(value) >= 0 ? value : definition.defaultValue;
-        }
+      root.classList.toggle("dark", resolvedMode === "dark");
+      root.style.colorScheme = resolvedMode;
+    } catch (error) {
+      console.warn("ThemeBootScript error:", error);
+    }
+  }, []);
 
-        var preferences = {};
-
-        Object.keys(REGISTRY).forEach(function(key) {
-          var definition = REGISTRY[key];
-          var value = readPreference(key, definition);
-
-          preferences[key] = value;
-          root.setAttribute(definition.attribute, value);
-        });
-
-        var mode = preferences.theme_mode;
-        var resolvedMode =
-          mode === "system" && window.matchMedia
-            ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
-            : mode === "dark"
-              ? "dark"
-              : "light";
-
-        root.classList.toggle("dark", resolvedMode === "dark");
-        root.style.colorScheme = resolvedMode;
-
-      } catch (e) {
-        console.warn("ThemeBootScript error:", e);
-      }
-    })();
-  `;
-
-  /* biome-ignore lint/security/noDangerouslySetInnerHtml: required for pre-hydration boot script */
-  return <script dangerouslySetInnerHTML={{ __html: code }} />;
+  return null;
 }
