@@ -146,7 +146,4 @@ npx @biomejs/biome check --write
 
 ---
 
-Contributions are welcome. Feel free to open issues, feature requests, or start a discussion.
-
-
-**Happy Vibe Coding!**
+Contributions are welcome. Feel free to open issues, feature requests, or start a discussions.
