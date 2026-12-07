@@ -1,149 +1,136 @@
-# Next.js Admin Template with TypeScript & Shadcn UI
+# IILMU Audit System
 
-**Studio Admin** - Includes multiple dashboards, authentication layouts, customizable theme presets, and more.
+A database-driven tool inventory, outstation dispatch, site readiness audit, and document management system built with **Next.js (App Router)**, **React**, **TypeScript**, **shadcn/ui**, **Tailwind CSS**, and **MySQL**.
 
-<img src="https://github.com/arhamkhnz/next-shadcn-admin-dashboard/blob/main/media/dashboard.png?version=5" alt="Dashboard Screenshot">
+---
 
-Most admin templates I found, free or paid, felt cluttered, outdated, or too rigid. I built this as a cleaner alternative with features often missing in others, such as theme toggling and layout controls, while keeping the design modern, minimal, and flexible.
+## Key Features
 
-> **View demo:** [studio admin](https://studio-admin.arhamkhnz.com)
+### 1. Executive Audit Dashboard (`/`)
+- **Live KPI Cards:** Tracks total tool units (available vs. total stock), active outstation dispatches, site readiness status (`complete` vs. `incomplete`), and total audit log entries.
+- **Outstation Dispatches Overview:** Quick summary of active and recent field dispatches with departure/expected return dates, destinations, and Person in Charge (PIC).
+- **Tool Stock by Category:** Interactive bar chart breaking down `Available`, `Outstation`, and `Maintenance / Missing` stock across categories (*Power & Drilling*, *Testing & Meters*, *Cabling & Network*, *Ladders & PPE*).
+- **Inventory Availability Highlights:** Visual utilization and availability breakdown per tool asset (`TL-001`, `TL-002`, etc.) with storage location tooltips.
+- **Sites & Reported Issues:** Live feed of site statuses and reported field issues.
 
-> [!NOTE]
-> Looking for the Base UI version? Check out [next-shadcn-admin-dashboard-baseui](https://github.com/arhamkhnz/next-shadcn-admin-dashboard-baseui).
->
-> Looking for the React Aria version? Check out [arhamkhnz/next-shadcn-admin-dashboard-aria](https://github.com/arhamkhnz/next-shadcn-admin-dashboard-aria).
->
-> Looking for the TanStack Start version? Check out [tanstack-shadcn-admin-dashboard](https://github.com/arhamkhnz/tanstack-shadcn-admin-dashboard).
+### 2. Tool Inventory (`/tools`)
+- Categorized inventory tracking (`tool_categories` and `tools`) with serialized and bulk quantity support (`total_qty`, `available_qty`).
+- Real-time status monitoring (`available`, `partial_out`, `on_outstation`, `maintenance`, `missing`) and condition tracking (`good`, `fair`, `damaged`, `retired`).
 
-> [!TIP]
-> If you're looking for individual blocks, please refer to [Studio Blocks](https://studio-blocks.arhamkhnz.com/).
+### 3. Outstation Dispatch (`/outstation`)
+- **Dispatch Creation & Live Slip Preview:** Select tools from available inventory, assign a destination site and PIC, and preview the printable dispatch slip in real time.
+- **Transactional Checkout:** Confirming a dispatch atomically inserts records into `outstation_dispatches` and `dispatch_items`, decrements `tools.available_qty`, updates tool statuses, and records entries in `audit_logs`.
+- **Dispatch History (`OutstationList`):** Browse previous dispatches and load any dispatch slip back into the preview/print view.
 
-## Features
+### 4. Site Audit & Readiness (`/sites`)
+- Track project site readiness (`complete` or `incomplete`).
+- Log site problems (`site_problems`) with titles, detailed reasons, and uploaded photographic evidence (`/uploads/site-issues/...`).
 
-- Built with Next.js 16, TypeScript, Tailwind CSS v4, and Shadcn UI  
-- Responsive and mobile-friendly  
-- Customizable theme presets (light/dark modes with color schemes like Tangerine, Brutalist, and more)  
-- Flexible layouts (collapsible sidebar, variable content widths)  
-- Authentication flows and screens  
-- Prebuilt dashboards (Default, CRM, Finance, Analytics, Productivity) plus legacy variants  
-- Role-Based Access Control (RBAC) with config-driven UI and multi-tenant support *(planned)*  
+### 5. Read-Only File Manager (`/file-manager`)
+- Database-backed document and evidence explorer organized into virtual folders:
+  - **Site Issues:** Displays uploaded site problem images from `site_problems`.
+  - **Outstation Dispatches:** Generates viewable and printable dispatch PDF slips from `outstation_dispatches` and `dispatch_items`.
+  - **Audit Logs:** Displays tool movement and audit trail entries from `audit_logs`.
+- Supports Grid/List view switching, folder filtering, search, starring, and inline PDF/image previewing without destructive CRUD actions.
 
-> [!NOTE]
-> The default dashboard uses the **shadcn neutral** theme.  
-> It also includes additional color presets inspired by [Tweakcn](https://tweakcn.com):  
->
-> - Tangerine  
-> - Neo Brutalism  
-> - Soft Pop  
->
-> You can create more presets by following the same structure as the existing ones.
+### 6. Authentication & User Management (`/login`, `/users`)
+- Session-based authentication with role-based access (`technician`, `site_supervisor`) and team assignments (`Field Ops`, `Site Supervision`).
+- Keyboard-accessible sidebar navigation (`⌘J` / `Ctrl+J` quick menu search).
 
-> Looking for the **Next.js 15** version?  
-> Check out the [`archive/next15`](https://github.com/arhamkhnz/next-shadcn-admin-dashboard/tree/archive/next15) branch.  
-> This branch contains the setup prior to upgrading to Next 16 and the React Compiler.
-
-> Looking for the **Next.js 14 + Tailwind CSS v3** version?  
-> Check out the [`archive/next14-tailwindv3`](https://github.com/arhamkhnz/next-shadcn-admin-dashboard/tree/archive/next14-tailwindv3) branch.  
-> It has a different color theme and is not actively maintained, but I try to keep it updated with major changes.  
+---
 
 ## Tech Stack
 
-- **Framework**: Next.js 16 (App Router), TypeScript, Tailwind CSS v4  
-- **UI Components**: Shadcn UI  
-- **Validation**: Zod  
-- **Forms & State Management**: React Hook Form, Zustand  
-- **Tables & Data Handling**: TanStack Table  
-- **Tooling & DX**: Biome, Husky  
+- **Framework:** Next.js (App Router, Server Components & Server Actions)
+- **Language:** TypeScript
+- **UI & Styling:** Tailwind CSS, shadcn/ui, Lucide Icons, Recharts
+- **Forms & Validation:** React Hook Form, Zod
+- **Database:** MySQL / MariaDB (`mysql2`)
 
-## Screens
+---
 
-### Available
-- Default Dashboard  
-- CRM Dashboard  
-- Finance Dashboard  
-- Analytics Dashboard  
-- Productivity Dashboard  
-- E-commerce Dashboard  
-- Academy Dashboard  
-- Logistics Dashboard  
-- Infrastructure Dashboard  
-- File Manager  
-- Patient Monitoring  
-- Crypto Dashboard  
-- HR Dashboard  
-- Products Page  
-- Chat Page  
-- Email Page  
-- Profile  
-- Users Management  
-- Roles Management  
-- Kanban Board  
-- Tasks Page  
-- Invoice Page  
-- Calendar Page  
-- Authentication (4 screens)  
-- Legacy: Default v1, CRM v1, Finance v1, Analytics v1
+## Database Schema (`tool_audit_db`)
 
-### Planned
-- Healthcare Dashboard
-- POS Dashboard
-- Restaurant Dashboard
-- Hotel Dashboard
+The application connects to a MySQL database (`tool_audit_db`) consisting of the following core tables:
 
-## Colocation File System Architecture
+| Table | Purpose |
+| :--- | :--- |
+| `users` | Registered technicians and site supervisors (`id`, `name`, `email`, `password_hash`, `role`, `team_id`). |
+| `teams` | Operational teams (e.g., `Field Ops`, `Site Supervision`). |
+| `tool_categories` | Equipment classifications (e.g., `Power & Drilling`, `Testing & Meters`). |
+| `tools` | Master inventory of tools and kits (`asset_code`, `total_qty`, `available_qty`, `status`, `storage_location`). |
+| `outstation_dispatches` | Field deployment headers (`dispatch_code`, `project_name`, `destination`, `pic_user_id`, `depart_date`, `expected_return_date`, `status`). |
+| `dispatch_items` | Line items checked out per dispatch (`dispatch_id`, `tool_id`, `qty_out`, `qty_returned`, `qty_missing`). |
+| `sites` | Project locations and readiness states (`site_name`, `address`, `default_pic_user_id`, `status`). |
+| `site_problems` | Issue reports and image attachments linked to `sites.id`. |
+| `audit_logs` | Immutable audit trail of checkouts, returns, spot audits, and maintenance events. |
 
-This project follows a **colocation-based architecture** each feature keeps its own pages, components, and logic inside its route folder.  
-Shared UI, hooks, and configuration live at the top level, making the codebase modular, scalable, and easier to maintain as the app grows.
+---
 
-For a full breakdown of the structure with examples, see the [Next Colocation Template](https://github.com/arhamkhnz/next-colocation-template).
+## Project Structure
+
+```text
+src/
+├── app/
+│   ├── (dashboard)/
+│   │   ├── page.tsx                  # Main IILMU Audit Dashboard
+│   │   ├── tools/                    # Tool inventory management
+│   │   ├── outstation/               # Outstation dispatch form, slip preview & dispatch list
+│   │   ├── sites/                    # Site readiness & problem reporting
+│   │   ├── file-manager/             # Read-only DB file, image & PDF slip viewer
+│   │   └── users/                    # User & team management
+│   └── login/                        # Authentication page & login form
+├── components/
+│   ├── sidebar/                      # AppSidebar, NavMain, NavUser, SearchDialog
+│   └── ui/                           # shadcn/ui primitives
+├── lib/
+│   ├── db.ts                         # MySQL connection pool
+│   └── current-user.tsx              # Active session user helper
+└── navigation/
+    └── sidebar/sidebar-items.ts      # Sidebar navigation configuration
+```
+
+---
 
 ## Getting Started
 
-You can run this project locally, or deploy it instantly with Vercel.
+### Prerequisites
+- **Node.js** 18.18+ or 20+
+- **MySQL 8.0+** or **MariaDB 10.4+**
 
-### Deploy with Vercel
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Farhamkhnz%2Fnext-shadcn-admin-dashboard)
-
-_Deploy your own copy with one click._
-
-### Run locally
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/arhamkhnz/next-shadcn-admin-dashboard.git
-   ```
-   
-2. **Navigate into the project**
-   ```bash
-    cd next-shadcn-admin-dashboard
-   ```
-   
-3. **Install dependencies**
-   ```bash
-    npm install
-   ```
-
-4. **Start the development server**
-   ```bash
-   npm run dev
-   ```
-
-Your app will be running at [http://localhost:3000](http://localhost:3000)
-
-### Formatting and Linting
-
-Format, lint, and organize imports
+### 1. Install Dependencies
 ```bash
-npx @biomejs/biome check --write
+npm install
 ```
-> For more information on available rules, fixes, and CLI options, refer to the [Biome documentation](https://biomejs.dev/).
+
+### 2. Configure Environment Variables
+Create a `.env.local` file in the root directory and configure your MySQL connection and session secret:
+
+```env
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=your_mysql_password
+DB_NAME=tool_audit_db
+AUTH_SECRET=your_random_secret_key
+```
+
+### 3. Import the Database
+Import the provided SQL dump (`tool_audit_db.sql`) into your MySQL/MariaDB server:
+
+```bash
+mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS tool_audit_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql -u root -p tool_audit_db < tool_audit_db.sql
+```
+
+### 4. Run the Development Server
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) in your browser and sign in with your registered user credentials.
 
 ---
 
-> [!IMPORTANT]  
-> This project is updated frequently. If you’re working from a fork or an older clone, pull the latest changes before syncing. Some updates may include breaking changes.
-
----
-
-Contributions are welcome. Feel free to open issues, feature requests, or start a discussions.
+## Git Workflow Notes
+- Local uploaded files under `public/uploads/` are stored on disk and referenced by relative URL in `site_problems.image_url`. Consider adding `public/uploads/*` (with a `.gitkeep`) to `.gitignore` if you do not want test uploads tracked in version control.
