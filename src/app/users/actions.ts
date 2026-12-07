@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/lib/db";
+import { createQrLoginToken } from "@/lib/qr-login";
 
 import type { DbUserRole, TeamOption, UserRow } from "./_components/data";
 
@@ -128,7 +129,10 @@ export async function createUserAction(input: {
   email: string;
   role: DbUserRole;
   teamId?: string | null;
-}): Promise<{ ok: true; user: UserRow } | { ok: false; error: string }> {
+}): Promise<
+  | { ok: true; user: UserRow; qr: { token: string; expiresAt: number; ttlSeconds: number } }
+  | { ok: false; error: string }
+> {
   const name = input.name.trim();
   const email = input.email.trim().toLowerCase();
   const role: DbUserRole = normalizeDbRole(input.role);
@@ -174,6 +178,25 @@ export async function createUserAction(input: {
     };
 
     const dbRole = normalizeDbRole(row.role ?? role);
+    const createdUser: UserRow = {
+      id: String(row.id ?? insertedId),
+      name: String(row.name ?? name),
+      email: String(row.email ?? email),
+      dbRole,
+      role: mapRoleLabel(dbRole),
+      teamId: row.team_id ? String(row.team_id) : null,
+      team: row.team_name ? String(row.team_name) : "Unassigned",
+      joinedDate: formatJoinedDate(row.created_at),
+      lastActive: 0,
+    };
+
+    // Valid for 5 minutes (300 seconds) when adding a new user
+    const qr5m = createQrLoginToken({
+      userId: createdUser.id,
+      email: createdUser.email,
+      kind: "new_user_5m",
+      ttlSeconds: 300,
+    });
 
     revalidatePath("/dashboard/users");
     revalidatePath("/dashboard/outstation");
@@ -181,16 +204,11 @@ export async function createUserAction(input: {
 
     return {
       ok: true,
-      user: {
-        id: String(row.id ?? insertedId),
-        name: String(row.name ?? name),
-        email: String(row.email ?? email),
-        dbRole,
-        role: mapRoleLabel(dbRole),
-        teamId: row.team_id ? String(row.team_id) : null,
-        team: row.team_name ? String(row.team_name) : "Unassigned",
-        joinedDate: formatJoinedDate(row.created_at),
-        lastActive: 0,
+      user: createdUser,
+      qr: {
+        token: qr5m.token,
+        expiresAt: qr5m.expiresAt,
+        ttlSeconds: 300,
       },
     };
   } catch (err: unknown) {
@@ -200,6 +218,50 @@ export async function createUserAction(input: {
     }
     console.error("createUserAction error:", err);
     return { ok: false, error: "Failed to create user in database." };
+  }
+}
+
+export async function issueShortQrTokenAction(userId: string): Promise<
+  | { ok: true; qr: { token: string; expiresAt: number; ttlSeconds: number; email: string; name: string } }
+  | { ok: false; error: string }
+> {
+  const numericId = Number(userId);
+  if (!numericId || Number.isNaN(numericId)) {
+    return { ok: false, error: "Invalid user ID." };
+  }
+
+  try {
+    const [rows] = (await db.query("SELECT id, name, email FROM users WHERE id = ? LIMIT 1", [numericId])) as [
+      Array<{ id: number | string; name: string; email: string }>,
+      unknown,
+    ];
+
+    const user = rows[0];
+    if (!user) {
+      return { ok: false, error: "User not found." };
+    }
+
+    // Valid for 5 seconds when viewing QR from CRUD / table
+    const qr5s = createQrLoginToken({
+      userId: String(user.id),
+      email: String(user.email),
+      kind: "view_qr_5s",
+      ttlSeconds: 5,
+    });
+
+    return {
+      ok: true,
+      qr: {
+        token: qr5s.token,
+        expiresAt: qr5s.expiresAt,
+        ttlSeconds: 5,
+        email: String(user.email),
+        name: String(user.name),
+      },
+    };
+  } catch (err: unknown) {
+    console.error("issueShortQrTokenAction error:", err);
+    return { ok: false, error: "Failed to generate QR login code." };
   }
 }
 

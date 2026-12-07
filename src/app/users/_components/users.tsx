@@ -8,7 +8,8 @@ import {
   type SortingState,
   useTable,
 } from "@tanstack/react-table";
-import { FolderPlus, Plus, Search } from "lucide-react";
+import { FolderPlus, Plus, QrCode, RefreshCw, Search } from "lucide-react";
+import QRCode from "qrcode";
 import { toast } from "sonner";
 
 import {
@@ -29,10 +30,26 @@ import { Kbd } from "@/components/ui/kbd";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { dataTableFeatures } from "@/lib/data-table-features";
 
-import { assignUserTeamAction, createTeamAction, createUserAction, deleteUserAction } from "../actions";
+import {
+  assignUserTeamAction,
+  createTeamAction,
+  createUserAction,
+  deleteUserAction,
+  issueShortQrTokenAction,
+} from "../actions";
 import { type DbUserRole, roleFilterOptions, type TeamOption, type UserRow } from "./data";
 import { createUsersColumns } from "./users-columns";
 import { UsersTable } from "./users-table";
+
+interface ActiveQrModalState {
+  userName: string;
+  userEmail: string;
+  userId: string;
+  token: string;
+  expiresAt: number;
+  label: string;
+  isShortLived5s: boolean;
+}
 
 export function Users({
   users: initialUsers,
@@ -68,6 +85,12 @@ export function Users({
   const [userToDelete, setUserToDelete] = React.useState<UserRow | null>(null);
   const [deleting, setDeleting] = React.useState(false);
 
+  // QR Login modal state (5m on Add User, 5s on View QR)
+  const [qrModal, setQrModal] = React.useState<ActiveQrModalState | null>(null);
+  const [qrDataUrl, setQrDataUrl] = React.useState<string>("");
+  const [secondsLeft, setSecondsLeft] = React.useState<number>(0);
+  const [refreshingQr, setRefreshingQr] = React.useState(false);
+
   const [rowSelection, setRowSelection] = React.useState({});
   const [sorting, setSorting] = React.useState<SortingState>([{ id: "joinedDate", desc: true }]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
@@ -87,6 +110,42 @@ export function Users({
     setTeams(initialTeams);
   }, [initialTeams]);
 
+  // Generate QR image data URL when qrModal changes
+  React.useEffect(() => {
+    let active = true;
+    if (!qrModal) {
+      setQrDataUrl("");
+      setSecondsLeft(0);
+      return;
+    }
+
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const loginUrl = `${origin}/qr-login?token=${encodeURIComponent(qrModal.token)}`;
+
+    void QRCode.toDataURL(loginUrl, {
+      width: 220,
+      margin: 2,
+    })
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrDataUrl("");
+      });
+
+    const tick = () => {
+      const rem = Math.max(0, Math.ceil((qrModal.expiresAt - Date.now()) / 1000));
+      if (active) setSecondsLeft(rem);
+    };
+    tick();
+    const timer = window.setInterval(tick, 250);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [qrModal]);
+
   const handleDeleteRequest = React.useCallback((user: UserRow) => {
     setUserToDelete(user);
   }, []);
@@ -96,14 +155,54 @@ export function Users({
     setAssignTeamId(user.teamId ?? "none");
   }, []);
 
+  const handleViewQrRequest = React.useCallback(async (user: UserRow) => {
+    setRefreshingQr(true);
+    const res = await issueShortQrTokenAction(user.id);
+    setRefreshingQr(false);
+
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+
+    setQrModal({
+      userId: user.id,
+      userName: res.qr.name,
+      userEmail: res.qr.email,
+      token: res.qr.token,
+      expiresAt: res.qr.expiresAt,
+      label: "View QR Login (Valid for 5 seconds)",
+      isShortLived5s: true,
+    });
+  }, []);
+
+  async function handleRegenerate5sQr() {
+    if (!qrModal || !qrModal.isShortLived5s) return;
+    setRefreshingQr(true);
+    const res = await issueShortQrTokenAction(qrModal.userId);
+    setRefreshingQr(false);
+
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+
+    setQrModal({
+      ...qrModal,
+      token: res.qr.token,
+      expiresAt: res.qr.expiresAt,
+    });
+  }
+
   const columns = React.useMemo(
     () =>
       createUsersColumns({
         onDeleteRequest: handleDeleteRequest,
         onAssignTeamRequest: handleAssignTeamRequest,
+        onViewQrRequest: handleViewQrRequest,
         currentUserEmail,
       }),
-    [handleDeleteRequest, handleAssignTeamRequest, currentUserEmail],
+    [handleDeleteRequest, handleAssignTeamRequest, handleViewQrRequest, currentUserEmail],
   );
 
   const table = useTable({
@@ -177,7 +276,17 @@ export function Users({
     setRole("technician");
     setSelectedTeamId("none");
     setAddingUser(false);
-    toast.success(`Added ${res.user.name}.`);
+    toast.success(`Added ${res.user.name}. 5-minute QR login ready.`);
+
+    setQrModal({
+      userId: res.user.id,
+      userName: res.user.name,
+      userEmail: res.user.email,
+      token: res.qr.token,
+      expiresAt: res.qr.expiresAt,
+      label: "New User QR Login (Valid for 5 minutes)",
+      isShortLived5s: false,
+    });
   }
 
   async function handleConfirmAssignTeam() {
@@ -374,6 +483,69 @@ export function Users({
           <UsersTable table={table} />
         </CardContent>
       </Card>
+
+      {/* QR Login Modal (5m on Add User, 5s on View QR) */}
+      <AlertDialog
+        open={Boolean(qrModal)}
+        onOpenChange={(open) => {
+          if (!open) setQrModal(null);
+        }}
+      >
+        <AlertDialogContent className="max-w-sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <QrCode className="size-4" />
+              {qrModal?.label ?? "QR Login"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              <span className="text-foreground font-medium">{qrModal?.userName}</span> ({qrModal?.userEmail})
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <div className="flex flex-col items-center gap-3 py-2">
+            {secondsLeft > 0 && qrDataUrl ? (
+              <img
+                src={qrDataUrl}
+                alt={`Login QR for ${qrModal?.userName ?? "user"}`}
+                className="bg-background size-52 rounded-lg border p-2"
+              />
+            ) : (
+              <div className="bg-muted/50 text-destructive flex size-52 flex-col items-center justify-center rounded-lg border p-4 text-center text-xs font-medium">
+                QR code expired.
+                {qrModal?.isShortLived5s && " Click New 5s QR below."}
+              </div>
+            )}
+
+            <div className="text-muted-foreground text-xs tabular-nums">
+              {secondsLeft > 0 ? (
+                <>
+                  Expires in <span className="text-foreground font-semibold">{secondsLeft}s</span>
+                </>
+              ) : (
+                <span className="text-destructive font-medium">Expired (0s)</span>
+              )}
+            </div>
+          </div>
+
+          <AlertDialogFooter className="flex-wrap gap-2 sm:justify-between">
+            {qrModal?.isShortLived5s ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={refreshingQr}
+                onClick={() => void handleRegenerate5sQr()}
+              >
+                <RefreshCw className="mr-1.5 size-3.5" />
+                {refreshingQr ? "Generating..." : "New 5s QR"}
+              </Button>
+            ) : (
+              <div />
+            )}
+            <AlertDialogCancel onClick={() => setQrModal(null)}>Close</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Assign Team Popup */}
       <AlertDialog

@@ -2,7 +2,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Subscribe } from "@tanstack/react-table";
 import { cn } from "cn";
-import { Check, Clock, MoreHorizontal, Trash2, UsersRound, X } from "lucide-react";
+import { Check, Clock, MoreHorizontal, QrCode, Trash2, UsersRound, X } from "lucide-react";
 
 import { Avatar, AvatarBadge, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -82,9 +82,10 @@ function AvatarCell({ lastActive, name }: { lastActive: number; name: string }) 
 export function createUsersColumns(options: {
   onDeleteRequest: (user: UserRow) => void;
   onAssignTeamRequest: (user: UserRow) => void;
+  onViewQrRequest: (user: UserRow) => void;
   currentUserEmail?: string;
 }): ColumnDef<DataTableFeatures, UserRow>[] {
-  const { onDeleteRequest, onAssignTeamRequest, currentUserEmail } = options;
+  const { onDeleteRequest, onAssignTeamRequest, onViewQrRequest, currentUserEmail } = options;
   const normalizedCurrentEmail = (currentUserEmail ?? "").trim().toLowerCase();
 
   return [
@@ -195,6 +196,10 @@ export function createUsersColumns(options: {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => onViewQrRequest(row.original)}>
+                <QrCode className="mr-2 size-4" />
+                View QR (5s)
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => onAssignTeamRequest(row.original)}>
                 <UsersRound className="mr-2 size-4" />
                 Assign team

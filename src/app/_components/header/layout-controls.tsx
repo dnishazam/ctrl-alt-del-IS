@@ -1,9 +1,13 @@
 "use client";
 
-import { Settings } from "lucide-react";
+import * as React from "react";
+
+import { Check, Settings } from "lucide-react";
+import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -11,6 +15,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { fontOptions } from "@/lib/fonts/registry";
 import { PREFERENCE_REGISTRY } from "@/lib/preferences/preferences-config";
 import { THEME_PRESET_OPTIONS } from "@/lib/preferences/theme";
+import { getCompanyNameAction, updateCompanyNameAction } from "@/server/company-actions";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
 export function LayoutControls() {
@@ -22,6 +27,19 @@ export function LayoutControls() {
       resetPreferences: state.resetPreferences,
     })),
   );
+
+  const [companyName, setCompanyName] = React.useState("IILMU Audit System");
+  const [savingCompany, setSavingCompany] = React.useState(false);
+
+  React.useEffect(() => {
+    let active = true;
+    void getCompanyNameAction().then((name) => {
+      if (active) setCompanyName(name);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const {
     theme_mode: themeMode,
@@ -75,6 +93,21 @@ export function LayoutControls() {
     setPreference("font", font);
   };
 
+  async function handleSaveCompanyName(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingCompany(true);
+    const res = await updateCompanyNameAction(companyName);
+    setSavingCompany(false);
+
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+
+    setCompanyName(res.companyName);
+    toast.success(`Company name updated to "${res.companyName}".`);
+  }
+
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -89,6 +122,24 @@ export function LayoutControls() {
             <p className="text-muted-foreground text-xs">Customize your dashboard layout preferences.</p>
           </div>
           <div className="space-y-3 **:data-[slot=toggle-group]:w-full **:data-[slot=toggle-group-item]:flex-1 **:data-[slot=toggle-group-item]:text-xs">
+            <form onSubmit={handleSaveCompanyName} className="space-y-1">
+              <Label htmlFor="company-name-input" className="text-xs font-medium">
+                Company Name
+              </Label>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  id="company-name-input"
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
+                  placeholder="IILMU Audit System"
+                  className="h-8 text-xs"
+                />
+                <Button type="submit" size="icon-sm" variant="outline" disabled={savingCompany} aria-label="Save company name">
+                  <Check className="size-3.5" />
+                </Button>
+              </div>
+            </form>
+
             <div className="space-y-1">
               <Label className="text-xs font-medium">Theme Preset</Label>
               <Select value={themePreset} onValueChange={onThemePresetChange}>
