@@ -1,3 +1,5 @@
+"use client";
+
 import { ArrowUpDown, Search, SlidersHorizontal } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -16,11 +18,22 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 
-export function FileManagerToolbar() {
+export function FileManagerToolbar({
+  searchQuery = "",
+  onSearchChange,
+}: {
+  searchQuery?: string;
+  onSearchChange?: (val: string) => void;
+}) {
   return (
     <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
       <InputGroup className="md:max-w-lg">
-        <InputGroupInput placeholder="Search files and folders..." aria-label="Search files and folders" />
+        <InputGroupInput
+          placeholder="Search files and folders..."
+          aria-label="Search files and folders"
+          value={searchQuery}
+          onChange={(e) => onSearchChange?.(e.target.value)}
+        />
         <InputGroupAddon>
           <Search />
         </InputGroupAddon>

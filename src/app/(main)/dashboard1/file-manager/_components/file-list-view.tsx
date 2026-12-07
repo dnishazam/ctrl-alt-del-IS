@@ -1,7 +1,5 @@
 "use client";
 
-import { useState } from "react";
-
 import { cn } from "cn";
 import { Star } from "lucide-react";
 
@@ -15,15 +13,12 @@ import { FileActions } from "./file-actions";
 
 interface FileListViewProps {
   files: FileManagerFile[];
+  starredIds: Record<string, boolean>;
+  onToggleStar: (fileId: string, currentStarred: boolean) => void;
+  onViewFile: (file: FileManagerFile) => void;
 }
 
-export function FileListView({ files }: FileListViewProps) {
-  const [listFiles, setListFiles] = useState(files);
-
-  function toggleStar(fileId: string) {
-    setListFiles((current) => current.map((file) => (file.id === fileId ? { ...file, starred: !file.starred } : file)));
-  }
-
+export function FileListView({ files, starredIds, onToggleStar, onViewFile }: FileListViewProps) {
   return (
     <Table>
       <TableHeader>
@@ -38,15 +33,30 @@ export function FileListView({ files }: FileListViewProps) {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {listFiles.map((file) => {
+        {files.map((file) => {
           const FileIcon = fileIcons[file.kind];
+          const isStarred = starredIds[file.id] ?? file.starred;
 
           return (
             <TableRow key={file.id}>
               <TableCell className="pl-0">
                 <div className="flex min-w-0 items-center gap-3">
-                  <FileIcon className="text-muted-foreground size-5 shrink-0" />
-                  <Button variant="link" size="sm" className="h-auto max-w-72 justify-start px-0">
+                  {file.previewUrl ? (
+                    <img
+                      src={file.previewUrl}
+                      alt={file.name}
+                      className="size-6 shrink-0 rounded object-cover"
+                    />
+                  ) : (
+                    <FileIcon className="text-muted-foreground size-5 shrink-0" />
+                  )}
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="h-auto max-w-72 justify-start px-0"
+                    onClick={() => onViewFile(file)}
+                  >
                     <span className="truncate">{file.name}</span>
                   </Button>
                   {file.shared && (
@@ -69,14 +79,19 @@ export function FileListView({ files }: FileListViewProps) {
               <TableCell>
                 <div className="flex items-center justify-end">
                   <Button
+                    type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={file.starred ? `Unstar ${file.name}` : `Star ${file.name}`}
-                    onClick={() => toggleStar(file.id)}
+                    aria-label={isStarred ? `Unstar ${file.name}` : `Star ${file.name}`}
+                    onClick={() => onToggleStar(file.id, file.starred)}
                   >
-                    <Star className={cn(file.starred && "fill-current")} />
+                    <Star className={cn(isStarred && "fill-current")} />
                   </Button>
-                  <FileActions file={file} onToggleStar={() => toggleStar(file.id)} />
+                  <FileActions
+                    file={{ ...file, starred: isStarred }}
+                    onToggleStar={() => onToggleStar(file.id, file.starred)}
+                    onViewFile={onViewFile}
+                  />
                 </div>
               </TableCell>
             </TableRow>

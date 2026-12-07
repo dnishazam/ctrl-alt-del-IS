@@ -1,4 +1,6 @@
-import { Download, MoreVertical, Share2, Star, Trash2 } from "lucide-react";
+"use client";
+
+import { Eye, MoreVertical, Star } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -6,7 +8,6 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
@@ -15,9 +16,10 @@ import type { FileManagerFile } from "./data";
 interface FileActionsProps {
   file: FileManagerFile;
   onToggleStar: () => void;
+  onViewFile: (file: FileManagerFile) => void;
 }
 
-export function FileActions({ file, onToggleStar }: FileActionsProps) {
+export function FileActions({ file, onToggleStar, onViewFile }: FileActionsProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -27,24 +29,13 @@ export function FileActions({ file, onToggleStar }: FileActionsProps) {
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-48" align="end">
         <DropdownMenuGroup>
+          <DropdownMenuItem onSelect={() => onViewFile(file)}>
+            <Eye />
+            View {file.kind === "pdf" ? "PDF" : "file"}
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={onToggleStar}>
             <Star />
             {file.starred ? "Remove from starred" : "Add to starred"}
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <Download />
-            Download
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <Share2 />
-            Copy share link
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem variant="destructive">
-            <Trash2 />
-            Move to trash
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>

@@ -1,4 +1,4 @@
-import { LayoutDashboard, type LucideIcon, MapPin, Truck, Users, Wrench } from "lucide-react";
+import { FolderOpen, LayoutDashboard, type LucideIcon, MapPin, Truck, Users, Wrench } from "lucide-react";
 
 export type NavBadge = "new" | "updated" | "soon";
 
@@ -72,6 +72,12 @@ export const sidebarItems: NavGroup[] = [
         title: "Sites",
         url: "/sites",
         icon: MapPin,
+      },
+      {
+        id: "file-manager",
+        title: "File Manager",
+        url: "/file-manager",
+        icon: FolderOpen,
       },
       {
         id: "users",
