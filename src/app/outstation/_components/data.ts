@@ -48,6 +48,7 @@ export interface OutstationDispatchSummary {
   expectedReturnDate: string;
   status: string;
   remarks: string;
+  updatedAt?: string;
   totalQtyOut: number;
   items: OutstationDispatchItem[];
 }
