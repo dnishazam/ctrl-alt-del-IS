@@ -3,14 +3,14 @@ import packageJson from "../../package.json";
 const currentYear = new Date().getFullYear();
 
 export const APP_CONFIG = {
-  name: "Studio Admin",
-  url: "https://studio-admin.arhamkhnz.com",
-  repository: "https://github.com/arhamkhnz/next-shadcn-admin-dashboard",
+  name: "ILMU Audit System",
+  url: "https://github.com/moonjiqgoodman/ctrl-alt-del-IS",
+  repository: "https://github.com/moonjiqgoodman/ctrl-alt-del-IS",
   version: packageJson.version,
-  copyright: `© ${currentYear}, Studio Admin.`,
+  copyright: `© ${currentYear}, ILMU Audit System.`,
   meta: {
-    title: "Studio Admin: Open Source shadcn/ui Admin Dashboard",
+    title: "ILMU Audit System: Tool Inventory & Dispatch Tracking",
     description:
-      "Free, MIT-licensed shadcn/ui admin dashboard with 25+ screens and editions for Radix UI, Base UI, React Aria, and TanStack Start.",
+      "Tool inventory, outstation dispatch, site readiness audit and document management system built with Next.js and MySQL.",
   },
 };
