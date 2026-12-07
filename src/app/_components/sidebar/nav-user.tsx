@@ -1,6 +1,7 @@
 "use client";
 
-import { CircleUser, CreditCard, EllipsisVertical, LogOut, MessageSquareDot } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { CircleUser, EllipsisVertical, LogIn, LogOut, MapPin, Truck, Users, Wrench } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -15,16 +16,44 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import { getInitials } from "@/lib/utils";
 
+export interface NavUserProfile {
+  readonly id?: string;
+  readonly name: string;
+  readonly email: string;
+  readonly avatar?: string | null;
+  readonly role?: string;
+  readonly teamName?: string | null;
+}
+
+function formatRoleLabel(role?: string, teamName?: string | null): string {
+  const cleanRole = role ? role.replaceAll("_", " ") : "";
+  if (cleanRole && teamName) return `${cleanRole} · ${teamName}`;
+  if (cleanRole) return cleanRole;
+  if (teamName) return teamName;
+  return "";
+}
+
 export function NavUser({
   user,
+  isAuthenticated = true,
+  loginUrl = "/",
 }: {
-  readonly user: {
-    readonly name: string;
-    readonly email: string;
-    readonly avatar: string;
-  };
+  readonly user: NavUserProfile;
+  readonly isAuthenticated?: boolean;
+  readonly loginUrl?: string;
 }) {
+  const router = useRouter();
   const { isMobile } = useSidebar();
+
+  const avatarSrc = user.avatar ? user.avatar : undefined;
+  const metaText = formatRoleLabel(user.role, user.teamName);
+
+  function handleLogout() {
+    document.cookie = "session_user_id=; path=/; max-age=0; samesite=lax";
+    document.cookie = "session_user_email=; path=/; max-age=0; samesite=lax";
+    router.push(loginUrl);
+    router.refresh();
+  }
 
   return (
     <SidebarMenu>
@@ -35,13 +64,13 @@ export function NavUser({
               size="lg"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
-              <Avatar className="h-8 w-8 rounded-lg grayscale">
-                <AvatarImage src={user.avatar || undefined} alt={user.name} />
+              <Avatar className="h-8 w-8 rounded-lg">
+                <AvatarImage src={avatarSrc} alt={user.name} />
                 <AvatarFallback className="rounded-lg">{getInitials(user.name)}</AvatarFallback>
               </Avatar>
-              <div className="grid flex-1 text-left text-sm leading-tight">
+              <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{user.name}</span>
-                <span className="text-muted-foreground truncate text-xs">{user.email}</span>
+                <span className="text-muted-foreground truncate text-xs">{metaText || user.email}</span>
               </div>
               <EllipsisVertical className="ml-auto size-4" />
             </SidebarMenuButton>
@@ -55,35 +84,49 @@ export function NavUser({
             <DropdownMenuLabel className="p-0 font-normal">
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                 <Avatar className="h-8 w-8 rounded-lg">
-                  <AvatarImage src={user.avatar || undefined} alt={user.name} />
+                  <AvatarImage src={avatarSrc} alt={user.name} />
                   <AvatarFallback className="rounded-lg">{getInitials(user.name)}</AvatarFallback>
                 </Avatar>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">{user.name}</span>
+                <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
+                  <span className="truncate font-semibold">{user.name}</span>
                   <span className="text-muted-foreground truncate text-xs">{user.email}</span>
+                  {metaText && (
+                    <span className="text-muted-foreground truncate text-xs capitalize">{metaText}</span>
+                  )}
                 </div>
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <CircleUser />
-                Account
+              <DropdownMenuItem onClick={() => router.push("/tools")}>
+                <Wrench className="mr-2 size-4" />
+                Tools Inventory
               </DropdownMenuItem>
-              <DropdownMenuItem>
-                <CreditCard />
-                Billing
+              <DropdownMenuItem onClick={() => router.push("/outstation")}>
+                <Truck className="mr-2 size-4" />
+                Outstation Dispatch
               </DropdownMenuItem>
-              <DropdownMenuItem>
-                <MessageSquareDot />
-                Notifications
+              <DropdownMenuItem onClick={() => router.push("/sites")}>
+                <MapPin className="mr-2 size-4" />
+                Sites
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push("/users")}>
+                <Users className="mr-2 size-4" />
+                Users &amp; Teams
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>
-              <LogOut />
-              Log out
-            </DropdownMenuItem>
+            {isAuthenticated ? (
+              <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
+                <LogOut className="mr-2 size-4" />
+                Log out
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem onClick={() => router.push(loginUrl)}>
+                <LogIn className="mr-2 size-4" />
+                Sign in
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

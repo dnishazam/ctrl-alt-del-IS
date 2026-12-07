@@ -6,6 +6,13 @@ export interface SiteUserOption {
   role: string;
 }
 
+export interface SiteProblem {
+  id?: string;
+  problemTitle: string;
+  reason: string;
+  imageUrl: string;
+}
+
 export interface SiteRecord {
   id: string;
   siteName: string;
@@ -14,5 +21,8 @@ export interface SiteRecord {
   picName: string;
   status: SiteStatus;
   incompleteReason: string;
+  problemTitle: string;
+  problemImageUrl: string;
+  problems: SiteProblem[];
   updatedAt: string;
 }

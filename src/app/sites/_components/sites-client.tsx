@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { AlertCircle, CheckCircle2, Plus } from "lucide-react";
+import { AlertCircle, CheckCircle2, FileText, Plus, Printer, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -14,26 +14,237 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 import { createSiteAction, updateSiteStatusAction } from "../actions";
-import type { SiteRecord, SiteStatus, SiteUserOption } from "./data";
+import type { SiteProblem, SiteRecord, SiteStatus, SiteUserOption } from "./data";
+
+const SITE_PAPER_WIDTH = 794;
+const SITE_PAPER_MIN_HEIGHT = 1123;
+
+interface DraftProblem {
+  localId: string;
+  problemTitle: string;
+  reason: string;
+  existingImageUrl: string;
+  file: File | null;
+  previewUrl: string;
+}
+
+function createEmptyDraftProblem(existing?: SiteProblem): DraftProblem {
+  return {
+    localId: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    problemTitle: existing?.problemTitle ?? "",
+    reason: existing?.reason ?? "",
+    existingImageUrl: existing?.imageUrl ?? "",
+    file: null,
+    previewUrl: "",
+  };
+}
+
+function getSiteProblemsList(site: SiteRecord): SiteProblem[] {
+  if (site.problems && site.problems.length > 0) {
+    return site.problems;
+  }
+  if (site.status === "incomplete" && (site.problemTitle || site.incompleteReason || site.problemImageUrl)) {
+    return [
+      {
+        problemTitle: site.problemTitle || "Untitled Problem",
+        reason: site.incompleteReason || "",
+        imageUrl: site.problemImageUrl || "",
+      },
+    ];
+  }
+  return [];
+}
+
+function SiteAuditPaper({
+  records,
+  reportTitle,
+  generatedAt,
+}: {
+  records: SiteRecord[];
+  reportTitle: string;
+  generatedAt: string;
+}) {
+  return (
+    <div
+      style={{ width: `${SITE_PAPER_WIDTH}px`, minHeight: `${SITE_PAPER_MIN_HEIGHT}px` }}
+      className="bg-white p-10 text-stone-900 shadow-md"
+    >
+      <div className="flex items-start justify-between border-b-2 border-stone-900 pb-4">
+        <div>
+          <p className="text-xs font-semibold tracking-wider text-stone-500 uppercase">Site Audit &amp; Readiness</p>
+          <h2 className="mt-1 text-2xl font-bold tracking-tight text-stone-900">{reportTitle}</h2>
+          <p className="mt-1 text-xs text-stone-600">Generated: {generatedAt}</p>
+        </div>
+        <div className="text-right text-xs text-stone-600">
+          <div className="font-semibold text-stone-900">Total Sites: {records.length}</div>
+          <div>
+            Incomplete: {records.filter((r) => r.status === "incomplete").length} · Complete:{" "}
+            {records.filter((r) => r.status === "complete").length}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-6 flex flex-col gap-5">
+        {records.length === 0 ? (
+          <p className="py-12 text-center text-sm text-stone-500">No site records available for this report.</p>
+        ) : (
+          records.map((site, index) => {
+            const isComplete = site.status === "complete";
+            const problems = getSiteProblemsList(site);
+
+            return (
+              <div key={site.id} className="break-inside-avoid rounded-lg border border-stone-300 p-4">
+                <div className="flex items-start justify-between gap-4 border-b border-stone-200 pb-3">
+                  <div>
+                    <div className="text-xs font-medium text-stone-500">#{index + 1}</div>
+                    <h3 className="text-base font-bold text-stone-900">{site.siteName}</h3>
+                    <p className="text-xs text-stone-600">{site.address || "No address provided"}</p>
+                    <p className="mt-1 text-xs text-stone-700">
+                      <span className="font-semibold">PIC:</span> {site.picName}
+                    </p>
+                  </div>
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-semibold tracking-wide uppercase ${
+                      isComplete ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"
+                    }`}
+                  >
+                    {isComplete ? "Complete" : `Incomplete (${problems.length || 1})`}
+                  </span>
+                </div>
+
+                {!isComplete ? (
+                  <div className="mt-3 flex flex-col gap-3">
+                    {problems.map((prob, pIdx) => (
+                      <div
+                        key={prob.id ?? `${site.id}-p-${pIdx}`}
+                        className="rounded border border-stone-200 bg-stone-50 p-3 text-sm"
+                      >
+                        <div className="text-xs font-semibold text-stone-500 uppercase">Problem #{pIdx + 1}</div>
+                        <div className="mt-0.5 font-semibold text-red-700">
+                          {prob.problemTitle || "Untitled Problem"}
+                        </div>
+                        <div className="mt-1 text-stone-700">
+                          <span className="font-medium text-stone-800">Reason: </span>
+                          {prob.reason || "—"}
+                        </div>
+                        {prob.imageUrl ? (
+                          <div className="mt-2">
+                            <img
+                              src={prob.imageUrl}
+                              alt={prob.problemTitle || site.siteName}
+                              className="max-h-56 w-auto rounded border border-stone-300 bg-white object-contain"
+                            />
+                          </div>
+                        ) : (
+                          <p className="mt-1 text-xs text-stone-500">No problem image attached.</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-3 text-xs text-stone-500">
+                    Site status is Complete. No problem title or issue photo required.
+                  </p>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function SitesClient({ initialSites, users }: { initialSites: SiteRecord[]; users: SiteUserOption[] }) {
   const [sites, setSites] = React.useState<SiteRecord[]>(initialSites);
 
-  // Add Site form state
+  // Outstation-style report preview state
+  const [reportRecords, setReportRecords] = React.useState<SiteRecord[] | null>(null);
+  const [reportTitle, setReportTitle] = React.useState<string>("");
+  const [reportGeneratedAt, setReportGeneratedAt] = React.useState<string>("");
+  const previewContainerRef = React.useRef<HTMLDivElement>(null);
+  const [paperScale, setPaperScale] = React.useState<number>(0.85);
+
+  // Add Site form state (supports multiple problems)
   const [siteName, setSiteName] = React.useState("");
   const [address, setAddress] = React.useState("");
   const [picId, setPicId] = React.useState<string>(users[0] ? String(users[0].id) : "");
   const [status, setStatus] = React.useState<SiteStatus>("complete");
-  const [reason, setReason] = React.useState("");
+  const [draftProblems, setDraftProblems] = React.useState<DraftProblem[]>([createEmptyDraftProblem()]);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
 
-  // Inline status update state per row
+  // Inline status update state per row (supports multiple problems)
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [editStatus, setEditStatus] = React.useState<SiteStatus>("complete");
-  const [editReason, setEditReason] = React.useState("");
+  const [editProblems, setEditProblems] = React.useState<DraftProblem[]>([createEmptyDraftProblem()]);
   const [editError, setEditError] = React.useState<string | null>(null);
   const [savingRow, setSavingRow] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!reportRecords) return;
+
+    function updateScale() {
+      const containerWidth = previewContainerRef.current?.clientWidth ?? SITE_PAPER_WIDTH;
+      const availableWidth = Math.max(280, containerWidth - 32);
+      const nextScale = Math.min(1, availableWidth / SITE_PAPER_WIDTH);
+      setPaperScale(Number(nextScale.toFixed(3)));
+    }
+
+    updateScale();
+    window.addEventListener("resize", updateScale);
+    return () => window.removeEventListener("resize", updateScale);
+  }, [reportRecords]);
+
+  function openReportPreview(records: SiteRecord[], title: string) {
+    setReportRecords(records);
+    setReportTitle(title);
+    setReportGeneratedAt(new Date().toLocaleString());
+  }
+
+  function handlePrintReport() {
+    window.print();
+  }
+
+  function updateDraftProblemFile(
+    setter: React.Dispatch<React.SetStateAction<DraftProblem[]>>,
+    localId: string,
+    file: File | null,
+  ) {
+    setter((prev) =>
+      prev.map((item) => {
+        if (item.localId !== localId) return item;
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+        return {
+          ...item,
+          file,
+          previewUrl: file ? URL.createObjectURL(file) : "",
+        };
+      }),
+    );
+  }
+
+  function updateDraftProblemField(
+    setter: React.Dispatch<React.SetStateAction<DraftProblem[]>>,
+    localId: string,
+    field: "problemTitle" | "reason",
+    value: string,
+  ) {
+    setter((prev) => prev.map((item) => (item.localId === localId ? { ...item, [field]: value } : item)));
+  }
+
+  function addDraftProblem(setter: React.Dispatch<React.SetStateAction<DraftProblem[]>>) {
+    setter((prev) => [...prev, createEmptyDraftProblem()]);
+  }
+
+  function removeDraftProblem(setter: React.Dispatch<React.SetStateAction<DraftProblem[]>>, localId: string) {
+    setter((prev) => {
+      const target = prev.find((i) => i.localId === localId);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      const next = prev.filter((i) => i.localId !== localId);
+      return next.length > 0 ? next : [createEmptyDraftProblem()];
+    });
+  }
 
   async function handleAddSite(e: React.FormEvent) {
     e.preventDefault();
@@ -43,19 +254,55 @@ export function SitesClient({ initialSites, users }: { initialSites: SiteRecord[
       setFormError("Site name is required.");
       return;
     }
-    if (status === "incomplete" && !reason.trim()) {
-      setFormError("Reason is required when status is Incomplete.");
-      return;
+
+    if (status === "incomplete") {
+      if (draftProblems.length === 0) {
+        setFormError("Add at least one problem when status is Incomplete.");
+        return;
+      }
+      for (let i = 0; i < draftProblems.length; i++) {
+        const p = draftProblems[i];
+        if (!p.problemTitle.trim()) {
+          setFormError(`Problem #${i + 1}: Problem title is required.`);
+          return;
+        }
+        if (!p.reason.trim()) {
+          setFormError(`Problem #${i + 1}: Reason is required.`);
+          return;
+        }
+        if (!p.file && !p.existingImageUrl) {
+          setFormError(`Problem #${i + 1}: Problem image is required.`);
+          return;
+        }
+      }
+    }
+
+    const formData = new FormData();
+    formData.set("siteName", siteName);
+    formData.set("address", address);
+    if (picId) formData.set("defaultPicUserId", picId);
+    formData.set("status", status);
+
+    if (status === "incomplete") {
+      formData.set(
+        "problemsJson",
+        JSON.stringify(
+          draftProblems.map((p) => ({
+            problemTitle: p.problemTitle.trim(),
+            reason: p.reason.trim(),
+            existingImageUrl: p.existingImageUrl,
+          })),
+        ),
+      );
+      draftProblems.forEach((p, idx) => {
+        if (p.file) {
+          formData.set(`problemImage_${idx}`, p.file);
+        }
+      });
     }
 
     setSubmitting(true);
-    const res = await createSiteAction({
-      siteName,
-      address,
-      defaultPicUserId: picId ? Number(picId) : null,
-      status,
-      incompleteReason: reason,
-    });
+    const res = await createSiteAction(formData);
     setSubmitting(false);
 
     if (!res.ok) {
@@ -67,7 +314,7 @@ export function SitesClient({ initialSites, users }: { initialSites: SiteRecord[
     setSites((prev) => [res.site, ...prev]);
     setSiteName("");
     setAddress("");
-    setReason("");
+    setDraftProblems([createEmptyDraftProblem()]);
     setStatus("complete");
     toast.success(`Site "${res.site.siteName}" added.`);
   }
@@ -75,23 +322,61 @@ export function SitesClient({ initialSites, users }: { initialSites: SiteRecord[
   function startEditStatus(site: SiteRecord) {
     setEditingId(site.id);
     setEditStatus(site.status);
-    setEditReason(site.incompleteReason);
+    const existing = getSiteProblemsList(site);
+    setEditProblems(existing.length > 0 ? existing.map((p) => createEmptyDraftProblem(p)) : [createEmptyDraftProblem()]);
     setEditError(null);
   }
 
   async function handleSaveRowStatus(siteId: string) {
     setEditError(null);
-    if (editStatus === "incomplete" && !editReason.trim()) {
-      setEditError("Must enter a reason for Incomplete.");
-      return;
+
+    if (editStatus === "incomplete") {
+      if (editProblems.length === 0) {
+        setEditError("Add at least one problem for Incomplete.");
+        return;
+      }
+      for (let i = 0; i < editProblems.length; i++) {
+        const p = editProblems[i];
+        if (!p.problemTitle.trim()) {
+          setEditError(`Problem #${i + 1}: Problem title is required.`);
+          return;
+        }
+        if (!p.reason.trim()) {
+          setEditError(`Problem #${i + 1}: Reason is required.`);
+          return;
+        }
+        if (!p.file && !p.existingImageUrl) {
+          setEditError(`Problem #${i + 1}: Problem image is required.`);
+          return;
+        }
+      }
+    }
+
+    const formData = new FormData();
+    formData.set("id", siteId);
+    formData.set("status", editStatus);
+
+    if (editStatus === "incomplete") {
+      formData.set(
+        "problemsJson",
+        JSON.stringify(
+          editProblems.map((p) => ({
+            id: p.localId,
+            problemTitle: p.problemTitle.trim(),
+            reason: p.reason.trim(),
+            existingImageUrl: p.existingImageUrl,
+          })),
+        ),
+      );
+      editProblems.forEach((p, idx) => {
+        if (p.file) {
+          formData.set(`problemImage_${idx}`, p.file);
+        }
+      });
     }
 
     setSavingRow(true);
-    const res = await updateSiteStatusAction({
-      id: siteId,
-      status: editStatus,
-      incompleteReason: editReason,
-    });
+    const res = await updateSiteStatusAction(formData);
     setSavingRow(false);
 
     if (!res.ok) {
@@ -100,233 +385,442 @@ export function SitesClient({ initialSites, users }: { initialSites: SiteRecord[
       return;
     }
 
-    setSites((prev) =>
-      prev.map((s) =>
-        s.id === siteId
-          ? {
-              ...s,
-              status: editStatus,
-              incompleteReason: editStatus === "incomplete" ? editReason.trim() : "",
-            }
-          : s,
-      ),
-    );
+    setSites((prev) => prev.map((s) => (s.id === siteId ? res.site : s)));
     setEditingId(null);
     toast.success("Site status updated.");
   }
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
-      <Card>
-        <CardHeader>
-          <CardTitle>Add Site</CardTitle>
-          <CardDescription>Save a site to the database. Incomplete sites require a reason.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleAddSite} className="flex flex-col gap-4">
-            <Field className="gap-1">
-              <FieldLabel htmlFor="site-name">Site Name</FieldLabel>
-              <Input
-                id="site-name"
-                placeholder="e.g. Ipoh Telemetry Hub"
-                value={siteName}
-                onChange={(e) => setSiteName(e.target.value)}
-              />
-            </Field>
+    <div className="flex flex-col gap-6">
+      <style>{`
+        @media print {
+          body * {
+            visibility: hidden;
+          }
+          #site-print-sheet,
+          #site-print-sheet * {
+            visibility: visible;
+          }
+          #site-print-sheet {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 100% !important;
+            min-height: auto !important;
+            transform: none !important;
+            box-shadow: none !important;
+            padding: 16px !important;
+          }
+        }
+      `}</style>
 
-            <Field className="gap-1">
-              <FieldLabel htmlFor="site-address">Address / Location</FieldLabel>
-              <Input
-                id="site-address"
-                placeholder="Optional address or notes"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-              />
-            </Field>
+      {reportRecords && (
+        <div className="bg-card flex flex-col rounded-xl border">
+          <div className="flex items-center justify-between px-4 py-4">
+            <h2 className="text-lg font-medium">Site Report Preview</h2>
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" onClick={handlePrintReport}>
+                <Printer data-icon="inline-start" />
+                Print PDF
+              </Button>
+              <Button type="button" variant="ghost" size="icon" onClick={() => setReportRecords(null)}>
+                <X className="size-4" />
+              </Button>
+            </div>
+          </div>
 
-            <Field className="gap-1">
-              <FieldLabel>Default PIC</FieldLabel>
-              <Select value={picId} onValueChange={setPicId}>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select PIC" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {users.map((u) => (
-                      <SelectItem key={u.id} value={String(u.id)}>
-                        {u.name} ({u.role})
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-
-            <Field className="gap-1">
-              <FieldLabel>Site Status</FieldLabel>
-              <Select
-                value={status}
-                onValueChange={(val) => {
-                  const next = val as SiteStatus;
-                  setStatus(next);
-                  if (next === "complete") {
-                    setReason("");
-                    setFormError(null);
-                  }
+          <div
+            ref={previewContainerRef}
+            className="flex justify-center overflow-x-auto rounded-b-xl bg-stone-200 p-4 dark:bg-stone-800"
+          >
+            <div
+              style={{
+                width: `${SITE_PAPER_WIDTH * paperScale}px`,
+              }}
+              className="relative"
+            >
+              <div
+                id="site-print-sheet"
+                style={{
+                  transform: `scale(${paperScale})`,
+                  transformOrigin: "top left",
                 }}
               >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="complete">Complete</SelectItem>
-                    <SelectItem value="incomplete">Incomplete</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
+                <SiteAuditPaper records={reportRecords} reportTitle={reportTitle} generatedAt={reportGeneratedAt} />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
-            {status === "incomplete" && (
+      <div className="grid gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
+        <Card>
+          <CardHeader>
+            <CardTitle>Add Site</CardTitle>
+            <CardDescription>
+              Incomplete sites can include one or more problems, each with a title, reason, and image.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleAddSite} className="flex flex-col gap-4">
               <Field className="gap-1">
-                <FieldLabel htmlFor="incomplete-reason">
-                  Reason why Incomplete <span className="text-destructive">*</span>
-                </FieldLabel>
+                <FieldLabel htmlFor="site-name">Site Name</FieldLabel>
                 <Input
-                  id="incomplete-reason"
-                  placeholder="e.g. Pending power supply / site access not ready"
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
+                  id="site-name"
+                  placeholder="e.g. Ipoh Telemetry Hub"
+                  value={siteName}
+                  onChange={(e) => setSiteName(e.target.value)}
                 />
               </Field>
-            )}
 
-            {formError && <FieldError>{formError}</FieldError>}
+              <Field className="gap-1">
+                <FieldLabel htmlFor="site-address">Address / Location</FieldLabel>
+                <Input
+                  id="site-address"
+                  placeholder="Optional address or notes"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                />
+              </Field>
 
-            <Button type="submit" disabled={submitting} className="mt-1 w-full">
-              <Plus data-icon="inline-start" />
-              {submitting ? "Saving..." : "Add Site"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+              <Field className="gap-1">
+                <FieldLabel>Default PIC</FieldLabel>
+                <Select value={picId} onValueChange={setPicId}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select PIC" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {users.map((u) => (
+                        <SelectItem key={u.id} value={String(u.id)}>
+                          {u.name} ({u.role})
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
 
-      <Card className="min-w-0">
-        <CardHeader>
-          <CardTitle>Sites ({sites.length})</CardTitle>
-          <CardDescription>View site readiness status and update status/reason directly.</CardDescription>
-        </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Site</TableHead>
-                <TableHead>PIC</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Incomplete Reason</TableHead>
-                <TableHead className="text-right">Action</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sites.map((site) => {
-                const isEditing = editingId === site.id;
+              <Field className="gap-1">
+                <FieldLabel>Site Status</FieldLabel>
+                <Select
+                  value={status}
+                  onValueChange={(val) => {
+                    const next = val as SiteStatus;
+                    setStatus(next);
+                    if (next === "complete") {
+                      setDraftProblems([createEmptyDraftProblem()]);
+                      setFormError(null);
+                    }
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="complete">Complete</SelectItem>
+                      <SelectItem value="incomplete">Incomplete</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
 
-                return (
-                  <TableRow key={site.id}>
-                    <TableCell>
-                      <div className="font-medium">{site.siteName}</div>
-                      {site.address && <div className="text-muted-foreground text-xs">{site.address}</div>}
-                    </TableCell>
-                    <TableCell className="text-sm">{site.picName}</TableCell>
-                    <TableCell>
-                      {isEditing ? (
-                        <Select
-                          value={editStatus}
-                          onValueChange={(val) => {
-                            const next = val as SiteStatus;
-                            setEditStatus(next);
-                            if (next === "complete") {
-                              setEditReason("");
-                              setEditError(null);
-                            }
-                          }}
-                        >
-                          <SelectTrigger size="sm" className="w-32">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectGroup>
-                              <SelectItem value="complete">Complete</SelectItem>
-                              <SelectItem value="incomplete">Incomplete</SelectItem>
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                      ) : site.status === "complete" ? (
-                        <Badge variant="default" className="gap-1">
-                          <CheckCircle2 className="size-3.5" />
-                          Complete
-                        </Badge>
-                      ) : (
-                        <Badge variant="destructive" className="gap-1">
-                          <AlertCircle className="size-3.5" />
-                          Incomplete
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="max-w-xs text-sm">
-                      {isEditing ? (
-                        <div className="flex flex-col gap-1">
-                          <Input
-                            placeholder={
-                              editStatus === "incomplete" ? "Required reason..." : "Not required for Complete"
-                            }
-                            disabled={editStatus === "complete"}
-                            value={editReason}
-                            onChange={(e) => setEditReason(e.target.value)}
-                          />
-                          {editError && <FieldError>{editError}</FieldError>}
-                        </div>
-                      ) : site.status === "incomplete" ? (
-                        <span>{site.incompleteReason || "—"}</span>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {isEditing ? (
-                        <div className="flex justify-end gap-1.5">
+              {status === "incomplete" && (
+                <div className="flex flex-col gap-3 rounded-lg border p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">Problems ({draftProblems.length})</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => addDraftProblem(setDraftProblems)}
+                    >
+                      <Plus className="mr-1 size-3.5" />
+                      Add Problem
+                    </Button>
+                  </div>
+
+                  {draftProblems.map((prob, idx) => (
+                    <div key={prob.localId} className="bg-muted/30 flex flex-col gap-2.5 rounded-md border p-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold">Problem #{idx + 1}</span>
+                        {draftProblems.length > 1 && (
                           <Button
                             type="button"
+                            variant="ghost"
                             size="sm"
-                            disabled={savingRow}
-                            onClick={() => handleSaveRowStatus(site.id)}
+                            className="text-destructive h-7 px-2"
+                            onClick={() => removeDraftProblem(setDraftProblems, prob.localId)}
                           >
-                            Save
+                            <Trash2 className="mr-1 size-3.5" />
+                            Remove
                           </Button>
-                          <Button type="button" variant="ghost" size="sm" onClick={() => setEditingId(null)}>
-                            Cancel
-                          </Button>
-                        </div>
-                      ) : (
-                        <Button type="button" variant="outline" size="sm" onClick={() => startEditStatus(site)}>
-                          Update Status
-                        </Button>
+                        )}
+                      </div>
+
+                      <Input
+                        placeholder="Problem title (e.g. No 3-Phase Power)"
+                        value={prob.problemTitle}
+                        onChange={(e) =>
+                          updateDraftProblemField(setDraftProblems, prob.localId, "problemTitle", e.target.value)
+                        }
+                      />
+
+                      <Input
+                        placeholder="Reason why incomplete..."
+                        value={prob.reason}
+                        onChange={(e) =>
+                          updateDraftProblemField(setDraftProblems, prob.localId, "reason", e.target.value)
+                        }
+                      />
+
+                      <Input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => updateDraftProblemFile(setDraftProblems, prob.localId, e.target.files?.[0] ?? null)}
+                      />
+
+                      {prob.previewUrl && (
+                        <img
+                          src={prob.previewUrl}
+                          alt={`Problem ${idx + 1} preview`}
+                          className="max-h-32 w-auto rounded border object-contain"
+                        />
                       )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {formError && <FieldError>{formError}</FieldError>}
+
+              <Button type="submit" disabled={submitting} className="mt-1 w-full">
+                <Plus data-icon="inline-start" />
+                {submitting ? "Saving..." : "Add Site"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <Card className="min-w-0">
+          <CardHeader className="flex flex-row items-center justify-between gap-4">
+            <div>
+              <CardTitle>Sites ({sites.length})</CardTitle>
+              <CardDescription>View site readiness status, multiple problems, and PDF reports.</CardDescription>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => openReportPreview(sites, "All Sites Audit Report")}
+            >
+              <FileText className="mr-1.5 size-4" />
+              View All PDF
+            </Button>
+          </CardHeader>
+          <CardContent className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Site</TableHead>
+                  <TableHead>PIC</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Problems &amp; Images</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {sites.map((site) => {
+                  const isEditing = editingId === site.id;
+                  const problems = getSiteProblemsList(site);
+
+                  return (
+                    <TableRow key={site.id}>
+                      <TableCell>
+                        <div className="font-medium">{site.siteName}</div>
+                        {site.address && <div className="text-muted-foreground text-xs">{site.address}</div>}
+                      </TableCell>
+                      <TableCell className="text-sm">{site.picName}</TableCell>
+                      <TableCell>
+                        {isEditing ? (
+                          <Select
+                            value={editStatus}
+                            onValueChange={(val) => {
+                              const next = val as SiteStatus;
+                              setEditStatus(next);
+                              if (next === "complete") {
+                                setEditProblems([createEmptyDraftProblem()]);
+                                setEditError(null);
+                              }
+                            }}
+                          >
+                            <SelectTrigger size="sm" className="w-32">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectGroup>
+                                <SelectItem value="complete">Complete</SelectItem>
+                                <SelectItem value="incomplete">Incomplete</SelectItem>
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                        ) : site.status === "complete" ? (
+                          <Badge variant="default" className="gap-1">
+                            <CheckCircle2 className="size-3.5" />
+                            Complete
+                          </Badge>
+                        ) : (
+                          <Badge variant="destructive" className="gap-1">
+                            <AlertCircle className="size-3.5" />
+                            Incomplete ({problems.length || 1})
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="max-w-sm text-sm">
+                        {isEditing ? (
+                          <div className="flex flex-col gap-2.5">
+                            {editStatus === "incomplete" ? (
+                              <>
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs font-semibold">Problems ({editProblems.length})</span>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-7 px-2 text-xs"
+                                    onClick={() => addDraftProblem(setEditProblems)}
+                                  >
+                                    <Plus className="mr-1 size-3" />
+                                    Add Problem
+                                  </Button>
+                                </div>
+                                {editProblems.map((prob, idx) => (
+                                  <div key={prob.localId} className="flex flex-col gap-1.5 rounded border p-2">
+                                    <div className="flex items-center justify-between">
+                                      <span className="text-xs font-medium">#{idx + 1}</span>
+                                      {editProblems.length > 1 && (
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="sm"
+                                          className="text-destructive h-6 px-1.5 text-xs"
+                                          onClick={() => removeDraftProblem(setEditProblems, prob.localId)}
+                                        >
+                                          Remove
+                                        </Button>
+                                      )}
+                                    </div>
+                                    <Input
+                                      placeholder="Problem title..."
+                                      value={prob.problemTitle}
+                                      onChange={(e) =>
+                                        updateDraftProblemField(setEditProblems, prob.localId, "problemTitle", e.target.value)
+                                      }
+                                    />
+                                    <Input
+                                      placeholder="Required reason..."
+                                      value={prob.reason}
+                                      onChange={(e) =>
+                                        updateDraftProblemField(setEditProblems, prob.localId, "reason", e.target.value)
+                                      }
+                                    />
+                                    <Input
+                                      type="file"
+                                      accept="image/*"
+                                      onChange={(e) =>
+                                        updateDraftProblemFile(setEditProblems, prob.localId, e.target.files?.[0] ?? null)
+                                      }
+                                    />
+                                    {(prob.previewUrl || prob.existingImageUrl) && (
+                                      <img
+                                        src={prob.previewUrl || prob.existingImageUrl}
+                                        alt={`Problem ${idx + 1}`}
+                                        className="max-h-20 w-auto rounded border object-contain"
+                                      />
+                                    )}
+                                  </div>
+                                ))}
+                              </>
+                            ) : (
+                              <span className="text-muted-foreground text-xs">
+                                Marking Complete will clear incomplete problems.
+                              </span>
+                            )}
+                            {editError && <FieldError>{editError}</FieldError>}
+                          </div>
+                        ) : site.status === "incomplete" ? (
+                          <div className="flex flex-col gap-2">
+                            {problems.map((prob, idx) => (
+                              <div
+                                key={prob.id ?? `${site.id}-row-p-${idx}`}
+                                className="rounded border p-2 text-xs"
+                              >
+                                <div className="text-destructive font-semibold">
+                                  #{idx + 1}: {prob.problemTitle || "Untitled Problem"}
+                                </div>
+                                <div className="mt-0.5">{prob.reason || "—"}</div>
+                                {prob.imageUrl && (
+                                  <img
+                                    src={prob.imageUrl}
+                                    alt={prob.problemTitle || site.siteName}
+                                    className="mt-1.5 max-h-20 w-auto rounded border object-contain"
+                                  />
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right align-top">
+                        {isEditing ? (
+                          <div className="flex justify-end gap-1.5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={savingRow}
+                              onClick={() => void handleSaveRowStatus(site.id)}
+                            >
+                              Save
+                            </Button>
+                            <Button type="button" variant="ghost" size="sm" onClick={() => setEditingId(null)}>
+                              Cancel
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="flex justify-end gap-1.5">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openReportPreview([site], `Site Report — ${site.siteName}`)}
+                            >
+                              <FileText className="mr-1 size-3.5" />
+                              PDF
+                            </Button>
+                            <Button type="button" variant="outline" size="sm" onClick={() => startEditStatus(site)}>
+                              Update Status
+                            </Button>
+                          </div>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+                {sites.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-muted-foreground py-8 text-center">
+                      No sites in database yet. Add one on the left.
                     </TableCell>
                   </TableRow>
-                );
-              })}
-              {sites.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-muted-foreground py-8 text-center">
-                    No sites in database yet. Add one on the left.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
