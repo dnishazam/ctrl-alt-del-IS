@@ -1,4 +1,4 @@
-# IILMU Audit System
+# ILMU Audit System
 
 A database-driven tool inventory, outstation dispatch, site readiness audit, and document management system built with **Next.js (App Router)**, **React**, **TypeScript**, **shadcn/ui**, **Tailwind CSS**, and **MySQL**.
 
