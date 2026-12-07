@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { AlertCircle, CheckCircle2, FileText, Plus, Printer, Trash2, X } from "lucide-react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { getCompanyNameAction } from "@/server/company-actions";
 
 import { createSiteAction, updateSiteStatusAction } from "../actions";
 import type { SiteProblem, SiteRecord, SiteStatus, SiteUserOption } from "./data";
@@ -26,6 +28,19 @@ interface DraftProblem {
   existingImageUrl: string;
   file: File | null;
   previewUrl: string;
+}
+
+function formatLastUpdated(raw?: string | null): string {
+  if (!raw) return "—";
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return String(raw);
+  return parsed.toLocaleString("en-MY", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 function createEmptyDraftProblem(existing?: SiteProblem): DraftProblem {
@@ -59,106 +74,144 @@ function SiteAuditPaper({
   records,
   reportTitle,
   generatedAt,
+  companyName,
+  forPrint = false,
 }: {
   records: SiteRecord[];
   reportTitle: string;
   generatedAt: string;
+  companyName: string;
+  forPrint?: boolean;
 }) {
   return (
     <div
-      style={{ width: `${SITE_PAPER_WIDTH}px`, minHeight: `${SITE_PAPER_MIN_HEIGHT}px` }}
-      className="bg-white p-10 text-stone-900 shadow-md"
+      style={
+        forPrint
+          ? { width: "100%", minHeight: `${SITE_PAPER_MIN_HEIGHT}px` }
+          : { width: `${SITE_PAPER_WIDTH}px`, minHeight: `${SITE_PAPER_MIN_HEIGHT}px` }
+      }
+      className="relative overflow-hidden bg-white p-10 text-stone-900 shadow-md print:shadow-none"
     >
-      <div className="flex items-start justify-between border-b-2 border-stone-900 pb-4">
-        <div>
-          <p className="text-xs font-semibold tracking-wider text-stone-500 uppercase">Site Audit &amp; Readiness</p>
-          <h2 className="mt-1 text-2xl font-bold tracking-tight text-stone-900">{reportTitle}</h2>
-          <p className="mt-1 text-xs text-stone-600">Generated: {generatedAt}</p>
-        </div>
-        <div className="text-right text-xs text-stone-600">
-          <div className="font-semibold text-stone-900">Total Sites: {records.length}</div>
-          <div>
-            Incomplete: {records.filter((r) => r.status === "incomplete").length} · Complete:{" "}
-            {records.filter((r) => r.status === "complete").length}
-          </div>
-        </div>
+      {/* Centered Big Watermark */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none z-20 overflow-hidden select-none ${
+          forPrint ? "fixed inset-0" : "absolute inset-0"
+        }`}
+      >
+        <span className="absolute top-1/2 left-1/2 w-[90%] -translate-x-1/2 -translate-y-1/2 -rotate-[30deg] text-center text-7xl leading-tight font-black tracking-[0.2em] break-words uppercase text-stone-900 opacity-[0.08] print:opacity-[0.1]">
+          {companyName}
+        </span>
       </div>
 
-      <div className="mt-6 flex flex-col gap-5">
-        {records.length === 0 ? (
-          <p className="py-12 text-center text-sm text-stone-500">No site records available for this report.</p>
-        ) : (
-          records.map((site, index) => {
-            const isComplete = site.status === "complete";
-            const problems = getSiteProblemsList(site);
+      <div className="relative z-10">
+        <div className="flex items-start justify-between border-b-2 border-stone-900 pb-4">
+          <div>
+            <p className="text-xs font-semibold tracking-wider text-stone-500 uppercase">
+              {companyName} · Site Audit &amp; Readiness
+            </p>
+            <h2 className="mt-1 text-2xl font-bold tracking-tight text-stone-900">{reportTitle}</h2>
+            <p className="mt-1 text-xs text-stone-600">Generated: {generatedAt}</p>
+          </div>
+          <div className="text-right text-xs text-stone-600">
+            <div className="font-semibold text-stone-900">Total Sites: {records.length}</div>
+            <div>
+              Incomplete: {records.filter((r) => r.status === "incomplete").length} · Complete:{" "}
+              {records.filter((r) => r.status === "complete").length}
+            </div>
+          </div>
+        </div>
 
-            return (
-              <div key={site.id} className="break-inside-avoid rounded-lg border border-stone-300 p-4">
-                <div className="flex items-start justify-between gap-4 border-b border-stone-200 pb-3">
-                  <div>
-                    <div className="text-xs font-medium text-stone-500">#{index + 1}</div>
-                    <h3 className="text-base font-bold text-stone-900">{site.siteName}</h3>
-                    <p className="text-xs text-stone-600">{site.address || "No address provided"}</p>
-                    <p className="mt-1 text-xs text-stone-700">
-                      <span className="font-semibold">PIC:</span> {site.picName}
-                    </p>
+        <div className="mt-6 flex flex-col gap-5">
+          {records.length === 0 ? (
+            <p className="py-12 text-center text-sm text-stone-500">No site records available for this report.</p>
+          ) : (
+            records.map((site, index) => {
+              const isComplete = site.status === "complete";
+              const problems = getSiteProblemsList(site);
+
+              return (
+                <div key={site.id} className="break-inside-avoid rounded-lg border border-stone-300 p-4">
+                  <div className="flex items-start justify-between gap-4 border-b border-stone-200 pb-3">
+                    <div>
+                      <div className="text-xs font-medium text-stone-500">#{index + 1}</div>
+                      <h3 className="text-base font-bold text-stone-900">{site.siteName}</h3>
+                      <p className="text-xs text-stone-600">{site.address || "No address provided"}</p>
+                      <p className="mt-1 text-xs text-stone-700">
+                        <span className="font-semibold">PIC:</span> {site.picName}
+                      </p>
+                      <p className="mt-0.5 text-xs text-stone-500">
+                        <span className="font-semibold text-stone-700">Last Updated:</span>{" "}
+                        {formatLastUpdated(site.updatedAt)}
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-semibold tracking-wide uppercase ${
+                        isComplete ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"
+                      }`}
+                    >
+                      {isComplete ? "Complete" : `Incomplete (${problems.length || 1})`}
+                    </span>
                   </div>
-                  <span
-                    className={`rounded-full px-3 py-1 text-xs font-semibold tracking-wide uppercase ${
-                      isComplete ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"
-                    }`}
-                  >
-                    {isComplete ? "Complete" : `Incomplete (${problems.length || 1})`}
-                  </span>
-                </div>
 
-                {!isComplete ? (
-                  <div className="mt-3 flex flex-col gap-3">
-                    {problems.map((prob, pIdx) => (
-                      <div
-                        key={prob.id ?? `${site.id}-p-${pIdx}`}
-                        className="rounded border border-stone-200 bg-stone-50 p-3 text-sm"
-                      >
-                        <div className="text-xs font-semibold text-stone-500 uppercase">Problem #{pIdx + 1}</div>
-                        <div className="mt-0.5 font-semibold text-red-700">
-                          {prob.problemTitle || "Untitled Problem"}
-                        </div>
-                        <div className="mt-1 text-stone-700">
-                          <span className="font-medium text-stone-800">Reason: </span>
-                          {prob.reason || "—"}
-                        </div>
-                        {prob.imageUrl ? (
-                          <div className="mt-2">
-                            <img
-                              src={prob.imageUrl}
-                              alt={prob.problemTitle || site.siteName}
-                              className="max-h-56 w-auto rounded border border-stone-300 bg-white object-contain"
-                            />
+                  {!isComplete ? (
+                    <div className="mt-3 flex flex-col gap-3">
+                      {problems.map((prob, pIdx) => (
+                        <div
+                          key={prob.id ?? `${site.id}-p-${pIdx}`}
+                          className="rounded border border-stone-200 bg-stone-50/80 p-3 text-sm"
+                        >
+                          <div className="text-xs font-semibold text-stone-500 uppercase">Problem #{pIdx + 1}</div>
+                          <div className="mt-0.5 font-semibold text-red-700">
+                            {prob.problemTitle || "Untitled Problem"}
                           </div>
-                        ) : (
-                          <p className="mt-1 text-xs text-stone-500">No problem image attached.</p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="mt-3 text-xs text-stone-500">
-                    Site status is Complete. No problem title or issue photo required.
-                  </p>
-                )}
-              </div>
-            );
-          })
-        )}
+                          <div className="mt-1 text-stone-700">
+                            <span className="font-medium text-stone-800">Reason: </span>
+                            {prob.reason || "—"}
+                          </div>
+                          {prob.imageUrl ? (
+                            <div className="mt-2">
+                              <img
+                                src={prob.imageUrl}
+                                alt={prob.problemTitle || site.siteName}
+                                className="max-h-56 w-auto rounded border border-stone-300 bg-white object-contain"
+                              />
+                            </div>
+                          ) : (
+                            <p className="mt-1 text-xs text-stone-500">No problem image attached.</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-xs text-stone-500">
+                      Site status is Complete. No problem title or issue photo required.
+                    </p>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
-export function SitesClient({ initialSites, users }: { initialSites: SiteRecord[]; users: SiteUserOption[] }) {
+export function SitesClient({
+  initialSites,
+  users,
+  companyName: initialCompanyName,
+}: {
+  initialSites: SiteRecord[];
+  users: SiteUserOption[];
+  companyName?: string;
+}) {
   const [sites, setSites] = React.useState<SiteRecord[]>(initialSites);
+  const [mounted, setMounted] = React.useState(false);
+  const [companyName, setCompanyName] = React.useState(initialCompanyName || "IILMU Audit System");
 
-  // Outstation-style report preview state
+  // Report preview state
   const [reportRecords, setReportRecords] = React.useState<SiteRecord[] | null>(null);
   const [reportTitle, setReportTitle] = React.useState<string>("");
   const [reportGeneratedAt, setReportGeneratedAt] = React.useState<string>("");
@@ -182,6 +235,24 @@ export function SitesClient({ initialSites, users }: { initialSites: SiteRecord[
   const [savingRow, setSavingRow] = React.useState(false);
 
   React.useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  React.useEffect(() => {
+    if (initialCompanyName) {
+      setCompanyName(initialCompanyName);
+      return;
+    }
+    let active = true;
+    void getCompanyNameAction().then((name) => {
+      if (active && name) setCompanyName(name);
+    });
+    return () => {
+      active = false;
+    };
+  }, [initialCompanyName]);
+
+  React.useEffect(() => {
     if (!reportRecords) return;
 
     function updateScale() {
@@ -200,6 +271,7 @@ export function SitesClient({ initialSites, users }: { initialSites: SiteRecord[
     setReportRecords(records);
     setReportTitle(title);
     setReportGeneratedAt(new Date().toLocaleString());
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function handlePrintReport() {
@@ -392,27 +464,20 @@ export function SitesClient({ initialSites, users }: { initialSites: SiteRecord[
 
   return (
     <div className="flex flex-col gap-6">
-      <style>{`
-        @media print {
-          body * {
-            visibility: hidden;
-          }
-          #site-print-sheet,
-          #site-print-sheet * {
-            visibility: visible;
-          }
-          #site-print-sheet {
-            position: fixed;
-            left: 0;
-            top: 0;
-            width: 100% !important;
-            min-height: auto !important;
-            transform: none !important;
-            box-shadow: none !important;
-            padding: 16px !important;
-          }
-        }
-      `}</style>
+      {mounted && reportRecords
+        ? createPortal(
+            <div data-print-root>
+              <SiteAuditPaper
+                records={reportRecords}
+                reportTitle={reportTitle}
+                generatedAt={reportGeneratedAt}
+                companyName={companyName}
+                forPrint
+              />
+            </div>,
+            document.body,
+          )
+        : null}
 
       {reportRecords && (
         <div className="bg-card flex flex-col rounded-xl border">
@@ -440,13 +505,17 @@ export function SitesClient({ initialSites, users }: { initialSites: SiteRecord[
               className="relative"
             >
               <div
-                id="site-print-sheet"
                 style={{
                   transform: `scale(${paperScale})`,
                   transformOrigin: "top left",
                 }}
               >
-                <SiteAuditPaper records={reportRecords} reportTitle={reportTitle} generatedAt={reportGeneratedAt} />
+                <SiteAuditPaper
+                  records={reportRecords}
+                  reportTitle={reportTitle}
+                  generatedAt={reportGeneratedAt}
+                  companyName={companyName}
+                />
               </div>
             </div>
           </div>
@@ -578,7 +647,9 @@ export function SitesClient({ initialSites, users }: { initialSites: SiteRecord[
                       <Input
                         type="file"
                         accept="image/*"
-                        onChange={(e) => updateDraftProblemFile(setDraftProblems, prob.localId, e.target.files?.[0] ?? null)}
+                        onChange={(e) =>
+                          updateDraftProblemFile(setDraftProblems, prob.localId, e.target.files?.[0] ?? null)
+                        }
                       />
 
                       {prob.previewUrl && (
@@ -625,6 +696,7 @@ export function SitesClient({ initialSites, users }: { initialSites: SiteRecord[
                 <TableRow>
                   <TableHead>Site</TableHead>
                   <TableHead>PIC</TableHead>
+                  <TableHead>Last Updated</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Problems &amp; Images</TableHead>
                   <TableHead className="text-right">Action</TableHead>
@@ -642,6 +714,9 @@ export function SitesClient({ initialSites, users }: { initialSites: SiteRecord[
                         {site.address && <div className="text-muted-foreground text-xs">{site.address}</div>}
                       </TableCell>
                       <TableCell className="text-sm">{site.picName}</TableCell>
+                      <TableCell className="text-muted-foreground text-xs whitespace-nowrap">
+                        {formatLastUpdated(site.updatedAt)}
+                      </TableCell>
                       <TableCell>
                         {isEditing ? (
                           <Select
@@ -715,7 +790,12 @@ export function SitesClient({ initialSites, users }: { initialSites: SiteRecord[
                                       placeholder="Problem title..."
                                       value={prob.problemTitle}
                                       onChange={(e) =>
-                                        updateDraftProblemField(setEditProblems, prob.localId, "problemTitle", e.target.value)
+                                        updateDraftProblemField(
+                                          setEditProblems,
+                                          prob.localId,
+                                          "problemTitle",
+                                          e.target.value,
+                                        )
                                       }
                                     />
                                     <Input
@@ -811,7 +891,7 @@ export function SitesClient({ initialSites, users }: { initialSites: SiteRecord[
                 })}
                 {sites.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-muted-foreground py-8 text-center">
+                    <TableCell colSpan={6} className="text-muted-foreground py-8 text-center">
                       No sites in database yet. Add one on the left.
                     </TableCell>
                   </TableRow>
