@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { ArrowRight } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis } from "recharts";
 
@@ -13,45 +15,44 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 
-const chartData = [
-  { className: "G11A", submitted: 14, pending: 18, overdue: 2 },
-  { className: "G11B", submitted: 22, pending: 7, overdue: 3 },
-  { className: "G11C", submitted: 10, pending: 19, overdue: 5 },
-  { className: "G11D", submitted: 17, pending: 15, overdue: 6 },
-  { className: "G11E", submitted: 24, pending: 4, overdue: 2 },
-];
+export interface CategoryChartDatum {
+  categoryName: string;
+  available: number;
+  outstation: number;
+  issues: number;
+}
 
-function SubmittedLegendIcon() {
+function AvailableLegendIcon() {
   return <span className="bg-chart-3 block size-2 rounded-[2px]" />;
 }
 
-function PendingLegendIcon() {
+function OutstationLegendIcon() {
   return <span className="bg-chart-2 block size-2 rounded-[2px]" />;
 }
 
-function OverdueLegendIcon() {
+function IssuesLegendIcon() {
   return <span className="bg-destructive block size-2 rounded-[2px]" />;
 }
 
 const chartConfig = {
-  submitted: {
-    label: "Submitted",
+  available: {
+    label: "Available",
     color: "var(--chart-3)",
-    icon: SubmittedLegendIcon,
+    icon: AvailableLegendIcon,
   },
-  pending: {
-    label: "Pending",
+  outstation: {
+    label: "Outstation",
     color: "var(--chart-2)",
-    icon: PendingLegendIcon,
+    icon: OutstationLegendIcon,
   },
-  overdue: {
-    label: "Overdue",
+  issues: {
+    label: "Maintenance / Missing",
     color: "var(--destructive)",
-    icon: OverdueLegendIcon,
+    icon: IssuesLegendIcon,
   },
 } satisfies ChartConfig;
 
-function AssignmentDotPattern({ color, id }: { color: string; id: string }) {
+function AuditDotPattern({ color, id }: { color: string; id: string }) {
   return (
     <pattern id={id} width="6" height="6" patternUnits="userSpaceOnUse">
       <rect width="6" height="6" fill={color} fillOpacity="0.7" />
@@ -61,48 +62,50 @@ function AssignmentDotPattern({ color, id }: { color: string; id: string }) {
   );
 }
 
-export function AssignmentStatus() {
+export function AssignmentStatus({ data }: { data: CategoryChartDatum[] }) {
   return (
     <Card className="h-full">
       <CardHeader>
-        <CardTitle className="text-sm">Assignment Status</CardTitle>
+        <CardTitle className="text-sm">Tool Stock by Category</CardTitle>
         <CardAction className="text-muted-foreground flex items-center gap-1 text-xs">
-          View Report <ArrowRight className="size-4" />
+          <Link href="/tools" className="flex items-center gap-1 hover:underline">
+            View Tools <ArrowRight className="size-4" />
+          </Link>
         </CardAction>
       </CardHeader>
       <CardContent>
         <ChartContainer config={chartConfig} className="h-70 w-full">
-          <BarChart accessibilityLayer data={chartData} margin={{ left: 0, right: 0, top: 0, bottom: 0 }}>
+          <BarChart accessibilityLayer data={data} margin={{ left: 0, right: 0, top: 0, bottom: 0 }}>
             <defs>
-              <AssignmentDotPattern color="var(--color-submitted)" id="assignment-submitted-pattern" />
-              <AssignmentDotPattern color="var(--color-pending)" id="assignment-pending-pattern" />
-              <AssignmentDotPattern color="var(--color-overdue)" id="assignment-overdue-pattern" />
+              <AuditDotPattern color="var(--color-available)" id="audit-available-pattern" />
+              <AuditDotPattern color="var(--color-outstation)" id="audit-outstation-pattern" />
+              <AuditDotPattern color="var(--color-issues)" id="audit-issues-pattern" />
             </defs>
             <CartesianGrid vertical={false} />
-            <XAxis axisLine={false} dataKey="className" tickLine={false} tickMargin={10} />
+            <XAxis axisLine={false} dataKey="categoryName" tickLine={false} tickMargin={10} />
             <ChartTooltip cursor={false} content={<ChartTooltipContent hideIndicator />} />
             <ChartLegend content={<ChartLegendContent className="justify-start" />} verticalAlign="top" />
             <Bar
-              dataKey="submitted"
-              fill="url(#assignment-submitted-pattern)"
+              dataKey="available"
+              fill="url(#audit-available-pattern)"
               radius={4}
-              stroke="var(--color-submitted)"
+              stroke="var(--color-available)"
               strokeOpacity={0.45}
               strokeWidth={0.5}
             />
             <Bar
-              dataKey="pending"
-              fill="url(#assignment-pending-pattern)"
+              dataKey="outstation"
+              fill="url(#audit-outstation-pattern)"
               radius={4}
-              stroke="var(--color-pending)"
+              stroke="var(--color-outstation)"
               strokeOpacity={0.5}
               strokeWidth={0.5}
             />
             <Bar
-              dataKey="overdue"
-              fill="url(#assignment-overdue-pattern)"
+              dataKey="issues"
+              fill="url(#audit-issues-pattern)"
               radius={4}
-              stroke="var(--color-overdue)"
+              stroke="var(--color-issues)"
               strokeOpacity={0.5}
               strokeWidth={0.5}
             />

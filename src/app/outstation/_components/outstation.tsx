@@ -11,26 +11,31 @@ import { Button } from "@/components/ui/button";
 import { confirmDispatchAction } from "../actions";
 import {
   createDefaultOutstationValues,
+  type OutstationDispatchSummary,
   type OutstationFormValues,
   type OutstationSiteOption,
   type OutstationToolOption,
   type OutstationUserOption,
 } from "./data";
-import { OutstationForm } from "./outstation-form";
+import { OutstationForm } from "././outstation-form";
+import { OutstationList } from "./outstation-list";
 import { OutstationPreview } from "./outstation-preview";
 
 export function Outstation({
   initialTools,
   initialSites,
+  initialDispatches = [],
   users,
   nextDispatchCode,
 }: {
   initialTools: OutstationToolOption[];
   initialSites: OutstationSiteOption[];
+  initialDispatches?: OutstationDispatchSummary[];
   users: OutstationUserOption[];
   nextDispatchCode: string;
 }) {
   const [sites, setSites] = React.useState<OutstationSiteOption[]>(initialSites);
+  const [dispatches, setDispatches] = React.useState<OutstationDispatchSummary[]>(initialDispatches);
   const [submitting, setSubmitting] = React.useState(false);
 
   const defaultValues = React.useMemo(
@@ -51,9 +56,27 @@ export function Outstation({
     });
   }
 
+  function handleSelectDispatch(d: OutstationDispatchSummary) {
+    const matchedSite = sites.find((s) => d.destination.startsWith(s.siteName));
+    form.reset({
+      dispatchCode: d.dispatchCode,
+      projectName: d.projectName,
+      destinationSite: matchedSite ? matchedSite.siteName : d.destination,
+      siteAddress: matchedSite?.address ?? "",
+      picUserId: d.picUserId,
+      approvedByUserId: d.approvedByUserId,
+      departDate: d.departDate,
+      expectedReturnDate: d.expectedReturnDate,
+      remarks: d.remarks,
+      items: d.items,
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   async function handleConfirmDispatch() {
+    const currentVals = form.getValues();
     setSubmitting(true);
-    const res = await confirmDispatchAction(form.getValues());
+    const res = await confirmDispatchAction(currentVals);
     setSubmitting(false);
 
     if (!res.ok) {
@@ -61,8 +84,33 @@ export function Outstation({
       return;
     }
 
+    const pic = users.find((u) => u.id === currentVals.picUserId);
+    const fullDest = currentVals.siteAddress.trim()
+      ? `${currentVals.destinationSite.trim()} (${currentVals.siteAddress.trim()})`
+      : currentVals.destinationSite.trim();
+    const totalQtyOut = (currentVals.items ?? []).reduce((sum, i) => sum + Math.max(0, Number(i.quantity) || 0), 0);
+
+    const newSummary: OutstationDispatchSummary = {
+      id: res.dispatchId,
+      dispatchCode: currentVals.dispatchCode.trim(),
+      projectName: currentVals.projectName.trim(),
+      destination: fullDest,
+      picUserId: currentVals.picUserId,
+      picName: pic?.name ?? "Unassigned",
+      approvedByUserId: currentVals.approvedByUserId,
+      departDate: currentVals.departDate,
+      expectedReturnDate: currentVals.expectedReturnDate,
+      status: "checked_out",
+      remarks: currentVals.remarks.trim(),
+      totalQtyOut,
+      items: currentVals.items ?? [],
+    };
+
+    setDispatches((prev) => [newSummary, ...prev]);
+
+    const nextCode = `OUT-2026-${String(dispatches.length + 2).padStart(3, "0")}`;
     toast.success(`Dispatch recorded (#${res.dispatchId}) and stock updated.`);
-    form.reset(createDefaultOutstationValues({ sites, users }));
+    form.reset(createDefaultOutstationValues({ nextDispatchCode: nextCode, sites, users }));
   }
 
   return (
@@ -92,6 +140,12 @@ export function Outstation({
           <OutstationForm sites={sites} users={users} tools={initialTools} onSiteAdded={handleSiteAdded} />
           <OutstationPreview dispatchData={dispatchData} users={users} />
         </form>
+
+        <OutstationList
+          dispatches={dispatches}
+          selectedDispatchCode={dispatchData.dispatchCode}
+          onSelectDispatch={handleSelectDispatch}
+        />
       </div>
     </FormProvider>
   );

@@ -36,6 +36,22 @@ export interface OutstationDispatchItem {
   notes?: string;
 }
 
+export interface OutstationDispatchSummary {
+  id: number;
+  dispatchCode: string;
+  projectName: string;
+  destination: string;
+  picUserId: number | null;
+  picName: string;
+  approvedByUserId: number | null;
+  departDate: string;
+  expectedReturnDate: string;
+  status: string;
+  remarks: string;
+  totalQtyOut: number;
+  items: OutstationDispatchItem[];
+}
+
 export const OUTSTATION_PAPER_WIDTH = 816;
 export const OUTSTATION_PAPER_HEIGHT = 1056;
 export const OUTSTATION_PAPER_SCALE = 0.6;

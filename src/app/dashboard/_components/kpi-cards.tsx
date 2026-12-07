@@ -3,73 +3,92 @@ import { ArrowUp, Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-export function KpiCards() {
+export interface DashboardKpis {
+  totalTools: number;
+  totalUnits: number;
+  availableUnits: number;
+  activeDispatches: number;
+  totalDispatches: number;
+  totalSites: number;
+  incompleteSites: number;
+  auditLogsCount: number;
+}
+
+export function KpiCards({ kpis }: { kpis: DashboardKpis }) {
+  const availPct =
+    kpis.totalUnits > 0 ? `${Math.round((kpis.availableUnits / kpis.totalUnits) * 100)}%` : "0%";
+
   return (
     <section className="space-y-5">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Students Taught</CardTitle>
+            <CardTitle className="text-sm">Total Tool Units</CardTitle>
             <CardAction>
               <Info className="text-muted-foreground size-3" />
             </CardAction>
           </CardHeader>
           <CardContent className="flex flex-col">
             <div className="flex items-center gap-2">
-              <span className="text-foreground text-3xl leading-none tracking-tight">128</span>
+              <span className="text-foreground text-3xl leading-none tracking-tight">{kpis.totalUnits}</span>
               <Badge className="rounded-sm border-green-600/50 bg-green-500/10 px-1 text-xs font-normal text-green-700 dark:border-green-800/50 dark:bg-green-500/15 dark:text-green-300">
                 <ArrowUp />
-                2.8%
+                {availPct}
               </Badge>
             </div>
-            <div className="text-muted-foreground text-right text-xs">across 5 Grade 11 sections</div>
+            <div className="text-muted-foreground text-right text-xs">
+              {kpis.availableUnits} available · {kpis.totalTools} asset types
+            </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Avg. Attendance</CardTitle>
+            <CardTitle className="text-sm">Outstation Dispatches</CardTitle>
             <CardAction>
               <Info className="text-muted-foreground size-3" />
             </CardAction>
           </CardHeader>
           <CardContent className="flex flex-col">
             <div className="flex items-center gap-2">
-              <span className="text-foreground text-3xl leading-none tracking-tight">94.2%</span>
+              <span className="text-foreground text-3xl leading-none tracking-tight">
+                {kpis.activeDispatches}
+              </span>
               <Badge className="rounded-sm border-green-600/50 bg-green-500/10 px-1 text-xs font-normal text-green-700 dark:border-green-800/50 dark:bg-green-500/15 dark:text-green-300">
-                <ArrowUp />
-                1.1%
+                Active
               </Badge>
             </div>
-            <div className="text-muted-foreground text-right text-xs">vs last month</div>
+            <div className="text-muted-foreground text-right text-xs">
+              {kpis.totalDispatches} total dispatches recorded
+            </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Assignments</CardTitle>
+            <CardTitle className="text-sm">Sites Readiness</CardTitle>
             <CardAction>
               <Info className="text-muted-foreground size-3" />
             </CardAction>
           </CardHeader>
           <CardContent className="flex flex-col">
-            <div className="text-foreground text-3xl leading-none tracking-tight">81</div>
-
-            <div className="text-muted-foreground text-right text-xs">63 pending · 18 overdue</div>
+            <div className="text-foreground text-3xl leading-none tracking-tight">{kpis.totalSites}</div>
+            <div className="text-muted-foreground text-right text-xs">
+              {kpis.incompleteSites} incomplete · {Math.max(0, kpis.totalSites - kpis.incompleteSites)} complete
+            </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Classes Today</CardTitle>
+            <CardTitle className="text-sm">Audit Logs</CardTitle>
             <CardAction>
               <Info className="text-muted-foreground size-3" />
             </CardAction>
           </CardHeader>
           <CardContent className="flex flex-col">
-            <div className="text-foreground text-3xl leading-none tracking-tight">5</div>
-
-            <div className="text-muted-foreground text-right text-xs">1 in progress · 3 upcoming · 1 cancelled</div>
+            <div className="text-foreground text-3xl leading-none tracking-tight">{kpis.auditLogsCount}</div>
+            <div className="text-muted-foreground text-right text-xs">recorded tool movements &amp; checks</div>
           </CardContent>
         </Card>
       </div>

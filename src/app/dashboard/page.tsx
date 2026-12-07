@@ -1,218 +1,252 @@
-import type { RowDataPacket } from "mysql2/promise";
+import Link from "next/link";
 
+import { FolderOpen, MapPin, Truck } from "lucide-react";
+import type { Metadata } from "next";
+import type { RowDataPacket } from "mysql2";
+
+import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
 
-import { AnalyticsKpiStrip } from "./_components/dashboard-kpi-strip";
-import { AnalyticsToolbar } from "./_components/dashboard-toolbar";
-import { RealtimeVisitors } from "./_components/realtime-visitors";
-import { TopPages } from "./_components/top-pages";
-import { TopTrafficSources } from "./_components/top-traffic-sources";
-import { TrafficQuality } from "./_components/traffic-quality";
+import { AssignmentStatus, type CategoryChartDatum } from "./_components/assignment-status";
+import { ClassSchedule, type DashboardDispatchRow } from "./_components/class-schedule";
+import { type DashboardKpis, KpiCards } from "./_components/kpi-cards";
+import { PerformanceHighlights, type ToolHighlightItem } from "./_components/performance-highlights";
+import { type DashboardSiteItem, UpcomingEvents } from "./_components/upcoming-events";
 
 export const dynamic = "force-dynamic";
 
-interface KpiQueryRow extends RowDataPacket {
-  total_tools: number;
-  available_units: number;
-  on_outstation_units: number;
-  active_trips: number;
-  missing_or_damaged_units: number;
-  maintenance_units: number;
-}
+export const metadata: Metadata = {
+  title: "Dashboard — IILMU Audit System",
+  description: "Overview of tool inventory, outstation dispatches, sites, and audit logs.",
+};
 
-interface TopToolQueryRow extends RowDataPacket {
+interface ToolSummaryRow extends RowDataPacket {
   id: number;
-  tool: string;
-  trips: number;
-  available_qty: number;
+  asset_code: string;
+  name: string;
+  category_name: string | null;
   total_qty: number;
-  missing_qty: number;
+  available_qty: number;
+  status: string;
+  storage_location: string | null;
 }
 
-interface CategoryQueryRow extends RowDataPacket {
-  name: string;
-  count: number;
+interface DispatchSummaryRow extends RowDataPacket {
+  id: number;
+  dispatch_code: string;
+  project_name: string;
+  destination: string;
+  pic_name: string | null;
+  depart_date: string | Date | null;
+  expected_return_date: string | Date | null;
+  status: string | null;
 }
 
-interface LocationQueryRow extends RowDataPacket {
-  name: string;
-  count: number;
+interface SiteSummaryRow extends RowDataPacket {
+  id: number;
+  site_name: string;
+  status: "complete" | "incomplete";
+  incomplete_reason: string | null;
+  problem_title: string | null;
+  updated_at: string | Date | null;
 }
 
-interface PicQueryRow extends RowDataPacket {
-  name: string;
-  count: number;
+function formatShortDate(val: string | Date | null): string {
+  if (!val) return "—";
+  if (val instanceof Date) return val.toISOString().slice(0, 10);
+  return String(val).slice(0, 10);
 }
 
-interface SiteActivityRow extends RowDataPacket {
-  code: string;
-  site: string;
-  count: number;
-}
-
-interface AuditLogTrendRow extends RowDataPacket {
-  day_label: string;
-  issue_count: number;
-  total_events: number;
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "TL";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 export default async function Page() {
-  const [kpiRows] = await db.query<KpiQueryRow[]>(`
-    SELECT
-      COALESCE(SUM(total_qty), 0) AS total_tools,
-      COALESCE(SUM(available_qty), 0) AS available_units,
-      COALESCE(SUM(CASE WHEN status IN ('on_outstation', 'partial_out') THEN GREATEST(total_qty - available_qty, 0) ELSE 0 END), 0) AS on_outstation_units,
-      (SELECT COUNT(*) FROM outstation_dispatches WHERE status IN ('checked_out', 'partially_returned', 'overdue')) AS active_trips,
-      COALESCE(SUM(CASE WHEN status = 'missing' OR \`condition\` = 'damaged' THEN total_qty ELSE 0 END), 0) AS missing_or_damaged_units,
-      COALESCE(SUM(CASE WHEN status = 'maintenance' THEN total_qty ELSE 0 END), 0) AS maintenance_units
-    FROM tools
-  `);
-
-  const [topToolsRows] = await db.query<TopToolQueryRow[]>(`
+  const [toolRows] = await db.query<ToolSummaryRow[]>(`
     SELECT
       t.id,
-      t.name AS tool,
-      COUNT(di.id) AS trips,
-      t.available_qty,
+      t.asset_code,
+      t.name,
+      c.name AS category_name,
       t.total_qty,
-      COALESCE(SUM(di.qty_missing), 0) AS missing_qty
+      t.available_qty,
+      t.status,
+      t.storage_location
     FROM tools t
-    LEFT JOIN dispatch_items di ON di.tool_id = t.id
-    GROUP BY t.id, t.name, t.available_qty, t.total_qty
-    ORDER BY trips DESC, t.id ASC
-    LIMIT 5
+    LEFT JOIN tool_categories c ON t.category_id = c.id
+    ORDER BY t.id ASC
   `);
 
-  const [categoryRows] = await db.query<CategoryQueryRow[]>(`
+  const [dispatchRows] = await db.query<DispatchSummaryRow[]>(`
     SELECT
-      tc.name,
-      COALESCE(SUM(t.total_qty), 0) AS count
-    FROM tool_categories tc
-    LEFT JOIN tools t ON t.category_id = tc.id
-    GROUP BY tc.id, tc.name
-    ORDER BY count DESC
-    LIMIT 5
+      d.id,
+      d.dispatch_code,
+      d.project_name,
+      d.destination,
+      u.name AS pic_name,
+      d.depart_date,
+      d.expected_return_date,
+      d.status
+    FROM outstation_dispatches d
+    LEFT JOIN users u ON d.pic_user_id = u.id
+    ORDER BY d.id DESC
+    LIMIT 6
   `);
 
-  const [locationRows] = await db.query<LocationQueryRow[]>(`
+  const [allDispatchCountRows] = await db.query<RowDataPacket[]>(
+    `SELECT
+      COUNT(*) AS total_count,
+      SUM(CASE WHEN status IN ('checked_out', 'partially_returned', 'overdue') THEN 1 ELSE 0 END) AS active_count
+     FROM outstation_dispatches`,
+  );
+
+  const [siteRows] = await db.query<SiteSummaryRow[]>(`
     SELECT
-      COALESCE(storage_location, 'Main Store') AS name,
-      COALESCE(SUM(total_qty), 0) AS count
-    FROM tools
-    GROUP BY storage_location
-    ORDER BY count DESC
-    LIMIT 5
+      s.id,
+      s.site_name,
+      s.status,
+      s.incomplete_reason,
+      s.problem_title,
+      s.updated_at
+    FROM sites s
+    ORDER BY s.id ASC
   `);
 
-  const [picRows] = await db.query<PicQueryRow[]>(`
-    SELECT
-      u.name,
-      COALESCE(SUM(di.qty_out - di.qty_returned), 0) AS count
-    FROM users u
-    LEFT JOIN outstation_dispatches od ON od.pic_user_id = u.id AND od.status IN ('checked_out', 'partially_returned', 'overdue')
-    LEFT JOIN dispatch_items di ON di.dispatch_id = od.id
-    GROUP BY u.id, u.name
-    ORDER BY count DESC
-    LIMIT 5
-  `);
+  const [auditCountRows] = await db.query<RowDataPacket[]>("SELECT COUNT(*) AS cnt FROM audit_logs");
 
-  const [siteRows] = await db.query<SiteActivityRow[]>(`
-    SELECT
-      UPPER(LEFT(REGEXP_REPLACE(od.destination, '[^A-Za-z]', ''), 4)) AS code,
-      od.destination AS site,
-      COALESCE(SUM(di.qty_out - di.qty_returned), 0) AS count
-    FROM outstation_dispatches od
-    LEFT JOIN dispatch_items di ON di.dispatch_id = od.id
-    WHERE od.status IN ('checked_out', 'partially_returned', 'overdue')
-    GROUP BY od.id, od.destination
-    ORDER BY count DESC
-    LIMIT 4
-  `);
+  const totalUnits = toolRows.reduce((sum, t) => sum + Number(t.total_qty ?? 0), 0);
+  const availableUnits = toolRows.reduce((sum, t) => sum + Number(t.available_qty ?? 0), 0);
+  const totalDispatches = Number(allDispatchCountRows[0]?.total_count ?? dispatchRows.length);
+  const activeDispatches = Number(allDispatchCountRows[0]?.active_count ?? 0);
+  const incompleteSites = siteRows.filter((s) => s.status === "incomplete").length;
+  const auditLogsCount = Number(auditCountRows[0]?.cnt ?? 0);
 
-  const [auditTrendRows] = await db.query<AuditLogTrendRow[]>(`
-    SELECT
-      DATE_FORMAT(created_at, '%b %d') AS day_label,
-      SUM(CASE WHEN action IN ('return_damaged', 'reported_missing') THEN 1 ELSE 0 END) AS issue_count,
-      COUNT(*) AS total_events
-    FROM audit_logs
-    GROUP BY DATE(created_at), DATE_FORMAT(created_at, '%b %d')
-    ORDER BY DATE(created_at) ASC
-    LIMIT 14
-  `);
-
-  const kpi = kpiRows[0] ?? {
-    total_tools: 0,
-    available_units: 0,
-    on_outstation_units: 0,
-    active_trips: 0,
-    missing_or_damaged_units: 0,
-    maintenance_units: 0,
+  const kpis: DashboardKpis = {
+    totalTools: toolRows.length,
+    totalUnits,
+    availableUnits,
+    activeDispatches,
+    totalDispatches,
+    totalSites: siteRows.length,
+    incompleteSites,
+    auditLogsCount,
   };
 
+  const categoryMap = new Map<string, CategoryChartDatum>();
+  for (const t of toolRows) {
+    const cat = String(t.category_name ?? "Uncategorized");
+    const entry = categoryMap.get(cat) ?? {
+      categoryName: cat,
+      available: 0,
+      outstation: 0,
+      issues: 0,
+    };
+    const total = Number(t.total_qty ?? 0);
+    const avail = Number(t.available_qty ?? 0);
+    const outQty = Math.max(0, total - avail);
+
+    if (t.status === "maintenance" || t.status === "missing") {
+      entry.issues += Math.max(1, outQty || total);
+    } else {
+      entry.available += avail;
+      entry.outstation += outQty;
+    }
+    categoryMap.set(cat, entry);
+  }
+  const categoryChartData = Array.from(categoryMap.values());
+
+  const dispatches: DashboardDispatchRow[] = dispatchRows.map((d) => ({
+    id: Number(d.id),
+    dispatchCode: String(d.dispatch_code),
+    projectName: String(d.project_name),
+    destination: String(d.destination),
+    picName: d.pic_name ? String(d.pic_name) : "Unassigned",
+    departDate: formatShortDate(d.depart_date),
+    expectedReturnDate: formatShortDate(d.expected_return_date),
+    status: String(d.status ?? "draft"),
+  }));
+
+  const toolHighlights: ToolHighlightItem[] = toolRows.map((t) => {
+    const total = Math.max(1, Number(t.total_qty ?? 1));
+    const avail = Math.max(0, Number(t.available_qty ?? 0));
+    const availablePct = Math.min(100, Math.round((avail / total) * 100));
+    return {
+      assetCode: String(t.asset_code),
+      start: 0,
+      duration: availablePct,
+      toolName: String(t.name),
+      availablePct,
+      storageLocation: String(t.storage_location ?? "Main Store"),
+      status: String(t.status ?? "available"),
+      initials: getInitials(String(t.name)),
+    };
+  });
+
+  const siteItems: DashboardSiteItem[] = siteRows.map((s) => ({
+    id: Number(s.id),
+    siteName: String(s.site_name),
+    status: s.status === "incomplete" ? "incomplete" : "complete",
+    detail:
+      s.status === "incomplete"
+        ? String(s.incomplete_reason || s.problem_title || "Issue reported")
+        : "Site ready / complete",
+    updatedAt: s.updated_at,
+  }));
+
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-medium">Inventory & Outstation Audit</h1>
-        <AnalyticsToolbar />
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-3xl tracking-tight">IILMU Audit Dashboard</h1>
+          <p className="text-muted-foreground text-sm">
+            Live overview of tools, outstation dispatches, sites, and audit logs.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 lg:w-fit">
+          <Button size="sm" asChild>
+            <Link href="/outstation">
+              <Truck />
+              Outstation Dispatch
+            </Link>
+          </Button>
+          <Button size="sm" variant="outline" asChild>
+            <Link href="/sites">
+              <MapPin />
+              Sites
+            </Link>
+          </Button>
+          <Button size="sm" variant="outline" asChild>
+            <Link href="/file-manager">
+              <FolderOpen />
+              File Manager
+            </Link>
+          </Button>
+        </div>
       </div>
 
-      <AnalyticsKpiStrip
-        totalTools={Number(kpi.total_tools)}
-        availableUnits={Number(kpi.available_units)}
-        onOutstationUnits={Number(kpi.on_outstation_units)}
-        activeTrips={Number(kpi.active_trips)}
-        missingOrDamagedUnits={Number(kpi.missing_or_damaged_units)}
-        maintenanceUnits={Number(kpi.maintenance_units)}
-      />
+      <KpiCards kpis={kpis} />
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <RealtimeVisitors
-          onOutstationUnits={Number(kpi.on_outstation_units)}
-          activeTrips={Number(kpi.active_trips)}
-          sites={siteRows.map((s) => ({
-            code: s.code || "SITE",
-            site: s.site,
-            count: Number(s.count),
-          }))}
-        />
-
-        <TopPages
-          items={topToolsRows.map((row) => ({
-            id: row.id,
-            tool: row.tool,
-            trips: String(row.trips),
-            avail: `${row.available_qty}/${row.total_qty}`,
-            missing: String(row.missing_qty),
-          }))}
-        />
-
-        <TopTrafficSources
-          categories={categoryRows.map((c) => ({
-            name: c.name,
-            count: Number(c.count),
-            label: String(c.count),
-          }))}
-          locations={locationRows.map((l) => ({
-            name: l.name,
-            count: Number(l.count),
-            label: String(l.count),
-          }))}
-          pics={picRows.map((p) => ({
-            name: p.name,
-            count: Number(p.count),
-            label: String(p.count),
-          }))}
-        />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <div className="xl:col-span-5">
+          <ClassSchedule dispatches={dispatches} />
+        </div>
+        <div className="xl:col-span-7">
+          <AssignmentStatus data={categoryChartData} />
+        </div>
       </div>
 
-      <TrafficQuality
-        series={auditTrendRows.map((r, idx) => ({
-          label: r.day_label,
-          issueCount: Number(r.issue_count),
-          totalEvents: Number(r.total_events),
-          index: idx + 1,
-        }))}
-      />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <div className="xl:col-span-8">
+          <PerformanceHighlights items={toolHighlights} />
+        </div>
+        <div className="xl:col-span-4">
+          <UpcomingEvents sites={siteItems} />
+        </div>
+      </div>
     </div>
   );
 }

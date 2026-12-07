@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { useRouter } from "next/navigation";
 
-import { FolderKanban, Search, UserRound, UsersRound, Wrench } from "lucide-react";
+import { Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -20,19 +20,10 @@ import {
 import type { NavMainItem } from "@/navigation/sidebar/sidebar-items";
 import { sidebarItems } from "@/navigation/sidebar/sidebar-items";
 
-export interface DbSearchEntry {
-  id: string;
-  group: "Tools" | "Categories" | "Teams" | "Users";
-  label: string;
-  sublabel?: string;
-  url: string;
-}
-
 type SearchItem = {
   id: string;
   group: string;
   label: string;
-  sublabel?: string;
   url: string;
   icon?: NavMainItem["icon"];
   disabled?: boolean;
@@ -72,19 +63,6 @@ const navSearchItems: SearchItem[] = sidebarItems.flatMap((group) =>
   }),
 );
 
-function getDbGroupIcon(group: DbSearchEntry["group"]) {
-  switch (group) {
-    case "Tools":
-      return Wrench;
-    case "Categories":
-      return FolderKanban;
-    case "Teams":
-      return UsersRound;
-    case "Users":
-      return UserRound;
-  }
-}
-
 function getAvailableItems(items: SearchItem[]) {
   return items.filter((item) => !item.disabled && !item.url.includes("coming-soon"));
 }
@@ -97,24 +75,12 @@ function groupBy(items: SearchItem[]) {
   }));
 }
 
-export function SearchDialog({ dbEntries = [] }: { readonly dbEntries?: ReadonlyArray<DbSearchEntry> }) {
+export function SearchDialog() {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const router = useRouter();
 
-  const allItems = React.useMemo<SearchItem[]>(() => {
-    const mappedDb: SearchItem[] = dbEntries.map((entry) => ({
-      id: `db-${entry.group}-${entry.id}`,
-      group: entry.group,
-      label: entry.label,
-      sublabel: entry.sublabel,
-      url: entry.url,
-      icon: getDbGroupIcon(entry.group),
-    }));
-    return [...navSearchItems, ...mappedDb];
-  }, [dbEntries]);
-
-  const recommendations = React.useMemo(() => getAvailableItems(allItems), [allItems]);
+  const recommendations = React.useMemo(() => getAvailableItems(navSearchItems), []);
 
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -151,15 +117,12 @@ export function SearchDialog({ dbEntries = [] }: { readonly dbEntries?: Readonly
             <CommandItem
               disabled={item.disabled}
               key={`${group}-${item.id}`}
-              value={`${item.group} ${item.label} ${item.sublabel ?? ""}`}
+              value={`${item.group} ${item.label}`}
               onSelect={() => handleSelect(item)}
             >
-              <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                <span className="flex min-w-0 items-center gap-2">
-                  {item.icon && <item.icon className="size-4 shrink-0" />}
-                  <span className="truncate">{item.label}</span>
-                </span>
-                {item.sublabel && <span className="text-muted-foreground shrink-0 text-xs">{item.sublabel}</span>}
+              <span className="flex min-w-0 flex-1 items-center gap-2">
+                {item.icon && <item.icon className="size-4 shrink-0" />}
+                <span className="truncate">{item.label}</span>
               </span>
             </CommandItem>
           ))}
@@ -183,13 +146,13 @@ export function SearchDialog({ dbEntries = [] }: { readonly dbEntries?: Readonly
       <CommandDialog open={open} onOpenChange={handleOpenChange}>
         <Command>
           <CommandInput
-            placeholder="Search tools, categories, teams, users, and pages…"
+            placeholder="Search menu…"
             value={query}
             onValueChange={setQuery}
           />
           <CommandList>
             <CommandEmpty>No results found.</CommandEmpty>
-            {query ? renderGroups(allItems) : renderGroups(recommendations)}
+            {query ? renderGroups(navSearchItems) : renderGroups(recommendations)}
           </CommandList>
         </Command>
       </CommandDialog>

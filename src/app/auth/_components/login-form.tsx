@@ -36,6 +36,8 @@ export function LoginForm() {
   });
 
   async function onSubmit(data: z.infer<typeof formSchema>) {
+    if (submitting) return;
+
     setSubmitting(true);
     const res = await loginAction({
       email: data.email,
@@ -67,7 +69,7 @@ export function LoginForm() {
                 {...field}
                 id="login-email"
                 type="email"
-                placeholder="you@example.com"
+                placeholder="name@company.com"
                 autoComplete="email"
                 aria-invalid={fieldState.invalid}
               />
@@ -116,7 +118,7 @@ export function LoginForm() {
         />
       </FieldGroup>
       <Button className="w-full" type="submit" disabled={submitting}>
-        {submitting ? "Signing in..." : "Login"}
+        {submitting ? "Signing in..." : "Sign in"}
       </Button>
     </form>
   );

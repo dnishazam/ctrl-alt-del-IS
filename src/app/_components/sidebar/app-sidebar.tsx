@@ -15,7 +15,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { APP_CONFIG } from "@/config/app-config";
 import { getCurrentDbUser, type SidebarUser } from "@/lib/current-user";
 import { sidebarItems } from "@/navigation/sidebar/sidebar-items";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
@@ -68,9 +67,9 @@ export function AppSidebar({
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild>
-              <Link prefetch={false} href="/dashboard">
+              <Link prefetch={false} href="/">
                 <AppLogo />
-                <span className="text-base font-semibold">{APP_CONFIG.name}</span>
+                <span className="text-base font-semibold">IILMU Audit System</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
